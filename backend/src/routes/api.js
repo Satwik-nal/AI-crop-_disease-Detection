@@ -8,6 +8,7 @@ import {
 } from '../services/geminiProxy.js';
 import {
   fetchRealNearbyAgroAgencies,
+  fetchApproximateLocationFromIp,
   reverseGeocodeLocation
 } from '../services/nearbyAgencies.js';
 
@@ -226,17 +227,27 @@ router.delete('/history', async (req, res, next) => {
   }
 });
 
-// Nearby Agro-Agencies directory (Real-Time GPS via OpenStreetMap + DBMS fallback)
+// Nearby Agro-Agencies directory (Real-Time GPS/IP via OpenStreetMap + DBMS fallback)
 router.get('/agencies', async (req, res, next) => {
   try {
-    const { medicine = '', filter = 'all', search = '', lat, lng, radiusKm = '20' } = req.query;
-    const parsedLat = lat !== undefined && lat !== '' ? Number(lat) : NaN;
-    const parsedLng = lng !== undefined && lng !== '' ? Number(lng) : NaN;
-    const hasCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
+    const { medicine = '', filter = 'all', search = '', lat, lng, radiusKm = '20', useIpFallback } = req.query;
+    let parsedLat = lat !== undefined && lat !== '' ? Number(lat) : NaN;
+    let parsedLng = lng !== undefined && lng !== '' ? Number(lng) : NaN;
+    let hasCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
 
     let enriched = [];
     let source = 'DBMS_DIRECTORY';
     let locationLabel = null;
+
+    if (!hasCoords && useIpFallback === '1') {
+      const ipLoc = await fetchApproximateLocationFromIp();
+      if (ipLoc) {
+        parsedLat = ipLoc.lat;
+        parsedLng = ipLoc.lng;
+        hasCoords = true;
+        locationLabel = ipLoc.label ? `${ipLoc.label} (IP Location)` : 'Detected City (IP Location)';
+      }
+    }
 
     if (hasCoords) {
       const [liveAgencies, areaName] = await Promise.all([
@@ -246,13 +257,13 @@ router.get('/agencies', async (req, res, next) => {
           radiusKm: Math.min(50, Math.max(5, Number(radiusKm) || 20)),
           medicine
         }),
-        reverseGeocodeLocation(parsedLat, parsedLng)
+        locationLabel ? Promise.resolve(locationLabel) : reverseGeocodeLocation(parsedLat, parsedLng)
       ]);
-      locationLabel = areaName;
+      locationLabel = areaName || locationLabel;
 
       if (liveAgencies.length > 0) {
         enriched = liveAgencies;
-        source = 'LIVE_GPS_OSM';
+        source = useIpFallback === '1' && (lat === undefined || lat === '') ? 'LIVE_IP_OSM' : 'LIVE_GPS_OSM';
         try {
           await getDb().upsertAgencies(liveAgencies);
         } catch (syncErr) {
@@ -288,7 +299,13 @@ router.get('/agencies', async (req, res, next) => {
       );
     }
 
-    res.json({ count: enriched.length, source, locationLabel, agencies: enriched });
+    res.json({
+      count: enriched.length,
+      source,
+      locationLabel,
+      coords: hasCoords ? { lat: parsedLat, lng: parsedLng } : null,
+      agencies: enriched
+    });
   } catch (err) {
     next(err);
   }

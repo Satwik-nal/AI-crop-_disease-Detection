@@ -22,6 +22,49 @@ export function haversineKm(lat1, lng1, lat2, lng2) {
   return Number((R * c).toFixed(1));
 }
 
+export async function fetchApproximateLocationFromIp() {
+  const endpoints = [
+    {
+      url: 'https://ipapi.co/json/',
+      parse: (d) => ({
+        lat: Number(d.latitude),
+        lng: Number(d.longitude),
+        label: [d.city, d.region].filter(Boolean).join(', ')
+      })
+    },
+    {
+      url: 'http://ip-api.com/json/?fields=status,city,regionName,lat,lon',
+      parse: (d) =>
+        d.status === 'success'
+          ? {
+              lat: Number(d.lat),
+              lng: Number(d.lon),
+              label: [d.city, d.regionName].filter(Boolean).join(', ')
+            }
+          : null
+    }
+  ];
+
+  for (const ep of endpoints) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      const res = await fetch(ep.url, { headers: OSM_HEADERS, signal: controller.signal });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parsed = ep.parse(data);
+      if (parsed && Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)) {
+        return parsed;
+      }
+    } catch {
+      // Try next IP geolocation provider
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
 export async function reverseGeocodeLocation(lat, lng) {
   try {
     const controller = new AbortController();

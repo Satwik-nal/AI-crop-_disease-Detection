@@ -29,6 +29,7 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [farmerCoords, setFarmerCoords] = useState({ lat: 30.9010, lng: 75.8573 }); // Fallback Ludhiana Agri Hub
   const [gpsResolved, setGpsResolved] = useState(false);
+  const [gpsBlocked, setGpsBlocked] = useState(false);
   const [gpsRefreshKey, setGpsRefreshKey] = useState(0);
   const [isLocating, setIsLocating] = useState(false);
   const [isLoadingAgencies, setIsLoadingAgencies] = useState(false);
@@ -37,13 +38,15 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
 
   const mapInstanceRef = useRef(null);
   const markersRef = useRef([]);
+  const skipCoordsFetchRef = useRef(false);
 
   const recommendedMedicine = diagnosis?.dosages?.recommendedChemical || diagnosis?.chemicalTreatment?.[0] || 'Mancozeb 75% WP';
 
-  // Auto-detect user's live GPS on mount
+  // Auto-detect user's live GPS on mount (falls back to IP geolocation if GPS is blocked)
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocationName('Punjab Agricultural Hub (Ludhiana)');
+      setLocationName('Detecting city via IP location...');
+      setGpsBlocked(true);
       setGpsResolved(true);
       return;
     }
@@ -51,32 +54,41 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
+        setGpsBlocked(false);
         setFarmerCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setLocationName('Live GPS Farm Location');
         setGpsResolved(true);
       },
       () => {
         setIsLocating(false);
-        setLocationName('Punjab Agricultural Hub (Default)');
+        setGpsBlocked(true);
+        setLocationName('Detecting city via IP location...');
         setGpsResolved(true);
       },
-      { timeout: 8000, enableHighAccuracy: true }
+      { timeout: 6000, enableHighAccuracy: true }
     );
   }, []);
 
-  // Fetch real-time nearby agro-agencies around user's GPS coordinates
+  // Fetch real-time nearby agro-agencies around user's GPS or IP-detected coordinates
   useEffect(() => {
     if (!gpsResolved) return;
+    if (skipCoordsFetchRef.current) {
+      skipCoordsFetchRef.current = false;
+      return;
+    }
     let active = true;
     setIsLoadingAgencies(true);
-    fetchAgenciesFromBackend({
-      medicine: recommendedMedicine,
-      lat: farmerCoords.lat,
-      lng: farmerCoords.lng,
-      radiusKm: 25
-    })
+    fetchAgenciesFromBackend(
+      gpsBlocked
+        ? { medicine: recommendedMedicine, useIpFallback: true, radiusKm: 25 }
+        : { medicine: recommendedMedicine, lat: farmerCoords.lat, lng: farmerCoords.lng, radiusKm: 25 }
+    )
       .then((res) => {
         if (!active) return;
+        if (gpsBlocked && res?.coords && Number.isFinite(res.coords.lat) && Number.isFinite(res.coords.lng)) {
+          skipCoordsFetchRef.current = true;
+          setFarmerCoords({ lat: res.coords.lat, lng: res.coords.lng });
+        }
         if (res?.locationLabel) {
           setLocationName(res.locationLabel);
         }
@@ -93,7 +105,7 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
         if (active) setIsLoadingAgencies(false);
       });
     return () => { active = false; };
-  }, [gpsResolved, gpsRefreshKey, recommendedMedicine, farmerCoords.lat, farmerCoords.lng]);
+  }, [gpsResolved, gpsBlocked, gpsRefreshKey, recommendedMedicine, farmerCoords.lat, farmerCoords.lng]);
 
   // Check which stores stock the recommended medicine
   const enrichedAgencies = agencies.map(agency => {
@@ -222,15 +234,18 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
       (pos) => {
         setIsLocating(false);
         const { latitude, longitude } = pos.coords;
+        setGpsBlocked(false);
         setFarmerCoords({ lat: latitude, lng: longitude });
         setLocationName('Live GPS Detected Farm Coordinates');
         setGpsResolved(true);
         setGpsRefreshKey((k) => k + 1);
       },
-      (err) => {
+      () => {
         setIsLocating(false);
-        console.warn('Geolocation error:', err);
-        alert('Could not retrieve current location. Using agricultural district hub coordinates.');
+        setGpsBlocked(true);
+        setLocationName('Detecting city via IP location...');
+        setGpsResolved(true);
+        setGpsRefreshKey((k) => k + 1);
       },
       { timeout: 10000, enableHighAccuracy: true }
     );

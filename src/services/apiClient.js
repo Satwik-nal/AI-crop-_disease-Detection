@@ -59,6 +59,8 @@ export async function fetchAgenciesFromBackend(params = '') {
   if (Number.isFinite(opts.lat) && Number.isFinite(opts.lng)) {
     qs.set('lat', String(opts.lat));
     qs.set('lng', String(opts.lng));
+  } else if (opts.useIpFallback) {
+    qs.set('useIpFallback', '1');
   }
   if (opts.radiusKm) qs.set('radiusKm', String(opts.radiusKm));
   const query = qs.toString();
