@@ -225,13 +225,11 @@ export default function App() {
           />
         )}
 
-        {/* Nearby Agro-Agencies Map & Prescription Slip */}
-        {currentDiagnosis && (
-          <AgroAgenciesMap
-            diagnosis={currentDiagnosis}
-            t={t}
-          />
-        )}
+        {/* Nearby Agro-Agencies Map & Prescription Slip (always visible on home page with live GPS) */}
+        <AgroAgenciesMap
+          diagnosis={currentDiagnosis}
+          t={t}
+        />
 
         {/* Weather-based Risk Warning & Outbreak Forecaster */}
         <WeatherRiskAdvisory

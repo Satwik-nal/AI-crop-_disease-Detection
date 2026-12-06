@@ -309,7 +309,9 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
           </div>
           <div>
             <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide">
-              Prescribed Chemical for {diagnosis?.crop} ({diagnosis?.diseaseName}):
+              {diagnosis
+                ? `Prescribed Chemical for ${diagnosis.crop} (${diagnosis.diseaseName}):`
+                : 'Recommended Broad-Spectrum Fungicide (Scan a leaf for crop-specific Rx):'}
             </span>
             <p className="text-sm sm:text-base font-extrabold text-slate-900">
               {recommendedMedicine}
