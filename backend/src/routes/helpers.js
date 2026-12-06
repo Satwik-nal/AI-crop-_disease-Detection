@@ -1,2 +1,2 @@
-export { calculateWeatherRisk } from '../../../src/data/cropDiseases.js';
-export { filterAgenciesByMedicine } from '../../../src/data/agroAgenciesData.js';
+export { calculateWeatherRisk } from '../data/cropDiseases.js';
+export { filterAgenciesByMedicine } from '../data/agroAgenciesData.js';

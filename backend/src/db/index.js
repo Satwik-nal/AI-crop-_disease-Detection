@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CROP_DISEASES } from '../../../src/data/cropDiseases.js';
+import { CROP_DISEASES } from '../data/cropDiseases.js';
 import { MysqlDatabase } from './mysqlDb.js';
 import {
   CropDiseaseModel,

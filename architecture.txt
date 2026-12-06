@@ -1,0 +1,152 @@
+================================================================================
+AGRIVISION AI — SYSTEM ARCHITECTURE & PRESENTATION GUIDE
+================================================================================
+
+1. HIGH-LEVEL 3-TIER ARCHITECTURE
+--------------------------------------------------------------------------------
+This project is organized into three separate folders for clean separation of
+concerns:
+
+  fsd/
+  ├── frontend/          -> Presentation Layer (React 18 + Vite + Tailwind + TF.js)
+  ├── backend/           -> Application, Dataset & AI API Layer (Node + Express)
+  ├── database/          -> Persistence Schemas (MySQL 8.0 + MongoDB Dual DBMS)
+  ├── package.json       -> Root convenience scripts (dev:frontend, dev:backend)
+  └── architecture.txt   -> Architecture overview for presentation
+
+
+2. FRONTEND ARCHITECTURE (frontend/)
+--------------------------------------------------------------------------------
+Tech Stack: React 18, Vite 6, Tailwind CSS, Lucide Icons, Leaflet (OpenStreetMap),
+            TensorFlow.js (Browser ML), jsPDF (Prescription PDF Export).
+
+Dev Server: http://localhost:3000 (Vite proxies /api/* -> http://localhost:5001)
+
+Folder & File Breakdown:
+- frontend/index.html
+    Loads Google Fonts, TensorFlow.js CDN (@tensorflow/tfjs@4.22.0), and
+    Leaflet CSS/JS for the interactive OpenStreetMap locator.
+- frontend/vite.config.js
+    Configures Vite server on port 3000, proxies /api requests to the Express
+    backend (port 5001), and aliases @backend-data -> ../backend/src/data.
+- frontend/public/model/
+    - model.json & group1-shard1of1.bin:
+      Colab-trained PlantVillage MobileNetV2 neural network (38 classes,
+      160x160 RGB input) executed directly in the browser via TensorFlow.js.
+- frontend/src/App.jsx
+    Main application shell coordinating hero landing, Diagnosis Studio,
+    Treatment Advisory Panel, Live GPS Agro-Agencies Map, Weather Risk,
+    Dr. Kisan AI Chat, Scan History, and Multi-language UI state.
+- frontend/src/components/
+    - Navbar.jsx               : Navigation bar, language selector, live API status.
+    - HeroSection.jsx          : Landing banner and quick scan CTA.
+    - DetectionStudio.jsx      : Image upload / camera / sample crop presets and
+                                 diagnosis trigger with Grad-CAM style lesion boxes.
+    - DiagnosisResult.jsx      : Displays detected crop, disease, pathogen,
+                                 severity, confidence, and top-3 class probabilities.
+    - AdvisoryPanel.jsx        : Organic remedies, chemical treatments,
+                                 preventative steps, and sprayer dosage calculator.
+    - AgroAgenciesMap.jsx      : Always visible on home page; requests live GPS
+                                 (falls back to IP geolocation if GPS is blocked)
+                                 and renders interactive Leaflet map + nearby shops.
+    - PrescriptionSlipModal.jsx: Digital farmer Rx slip generator + PDF export;
+                                 saves prescriptions to MySQL & MongoDB.
+    - WeatherRiskAdvisory.jsx  : Temperature/humidity/rainfall outbreak risk model.
+    - AgronomistChat.jsx       : "Dr. Kisan" AI agronomist multi-language chat.
+    - ScanHistory.jsx          : Past scan log synced with MySQL & MongoDB.
+    - SettingsModal.jsx        : System & API status configuration modal.
+- frontend/src/services/
+    - apiClient.js             : REST client talking to /api/* backend routes.
+    - geminiService.js         : Hybrid inference pipeline:
+                                 Preset -> Backend Gemini Vision API -> Local Colab
+                                 TF.js MobileNetV2 -> Color Morphology Fallback.
+    - pdfReportGenerator.js    : Generates downloadable PDF diagnosis & Rx reports.
+- frontend/src/data/
+    - translations.js          : UI localization strings (English, Hindi, etc.).
+
+
+3. BACKEND ARCHITECTURE (backend/)
+--------------------------------------------------------------------------------
+Tech Stack: Node.js (ES Modules), Express.js, Mongoose, mysql2/promise, dotenv, cors.
+Server Port: http://localhost:5001
+
+Folder & File Breakdown:
+- backend/src/server.js
+    Initializes Express middleware (CORS, JSON body limit), connects Dual DBMS
+    (MySQL + MongoDB), mounts /api routes, and listens on PORT (5001).
+- backend/src/data/            (CURATED DATASET LAYER — SHARED BY BACKEND & DB)
+    - cropDiseases.js          : 65 curated crop & disease reference profiles
+                                 (38 PlantVillage Colab classes + 27 extended
+                                 Indian crops like Rice, Wheat, Mango, Cotton,
+                                 Banana, Onion, etc.) plus calculateWeatherRisk().
+    - agroAgenciesData.js      : Medicine stock-matching helper
+                                 (filterAgenciesByMedicine) for nearby shops.
+- backend/src/routes/
+    - api.js                   : REST API endpoints:
+        * GET  /api/health          -> Server, Dual DBMS & Gemini health + counts
+        * GET  /api/crops           -> Query 65 crop disease profiles from DBMS
+        * GET  /api/crops/:id       -> Single crop disease profile
+        * POST /api/diagnose        -> Gemini Vision AI diagnosis (+ preset mode)
+        * GET  /api/chat            -> Retrieve persisted Dr. Kisan chat history
+        * POST /api/chat            -> Ask Dr. Kisan AI & log to MySQL + MongoDB
+        * GET  /api/history         -> Fetch scan history from DBMS
+        * POST /api/history         -> Save scan to MySQL & MongoDB
+        * DELETE /api/history(/:id) -> Clear or delete scan record
+        * GET  /api/agencies        -> Real-time GPS/IP Overpass agro-shops +
+                                       automatic MySQL & MongoDB sync
+        * GET/POST /api/prescriptions -> Read & save prescriptions to MySQL + MongoDB
+        * GET  /api/weather-risk    -> Compute pathogen risk from weather inputs
+    - helpers.js               : Exports dataset helper utilities for routes.
+- backend/src/services/
+    - nearbyAgencies.js        : Real-time nearby agro-agency finder:
+        * Queries OpenStreetMap Overpass API (25 km / 45 km fallback radius)
+          for agricultural shops, seed/fertilizer depots, and co-ops.
+        * Reverse-geocodes GPS via Nominatim and supports IP geolocation fallback
+          (ipapi.co / ip-api.com) when browser GPS is unavailable.
+        * Deduplicates stores by normalized name and returns nearest 8 shops.
+    - geminiProxy.js           : Secure server-side proxy to Google Gemini API
+                                 (gemini-2.5-flash, gemini-2.0-flash, gemini-1.5-flash)
+                                 for both image diagnosis and Dr. Kisan AI chat.
+- backend/src/db/
+    - index.js                 : DualDatabaseAdapter mirroring writes to BOTH
+                                 MongoDB and MySQL in real time.
+    - mysqlDb.js               : MySQL 8.0 connection pool, auto schema creation,
+                                 seeding, and real-time CRUD/upsert queries.
+    - mongoModels.js           : Mongoose schemas for all 5 collections.
+    - seed.js                  : Seeds the 65 crop_diseases profiles into both DBs.
+
+
+4. DATABASE ARCHITECTURE (database/)
+--------------------------------------------------------------------------------
+Dual-DBMS Design (MySQL 8.0 Workbench on 127.0.0.1:3306 + MongoDB on 127.0.0.1:27017)
+
+- database/mysql_schema.sql    : Relational InnoDB schema for `agrivision` DB:
+    1. crop_diseases           (65 curated crop/disease reference profiles)
+    2. agro_agencies           (Synced in real time from live GPS/IP OSM lookup)
+    3. scan_history            (Every crop scan & diagnosis saved live)
+    4. prescriptions           (Digital prescriptions linked via FK to agro_agencies)
+    5. chat_messages           (Dr. Kisan AI farmer Q&A logs)
+- database/mongodb_schema.md   : Document store equivalents (cropdiseases,
+                                 agroagencies, scanhistories, prescriptions,
+                                 chatmessages).
+
+
+5. EXTENDED DATASET — GEMINI AI VISION ENGINE (UNLIMITED CROPS & DISEASES)
+--------------------------------------------------------------------------------
+While backend/src/data/cropDiseases.js provides 65 fast, offline-capable curated
+crop & disease profiles (and 38 TensorFlow.js MobileNetV2 classes), real-world
+agriculture spans hundreds of crops, fruits, vegetables, pests, and deficiencies.
+
+To handle ANY crop or disease beyond the 65 static profiles, the backend uses the
+Google Gemini Vision API (`backend/src/services/geminiProxy.js`) as the
+**Extended AI Dataset**:
+- Prompted with the 65 reference dataset classes plus open-world plant pathology
+  identification for any leaf, fruit, stem, or vegetable worldwide.
+- Returns structured JSON matching the exact application schema (crop name,
+  disease name, pathogen, severity, symptoms, organic remedies, chemical sprays,
+  sprayer dosages, recovery period, and weather risk).
+- Configured securely in `backend/.env` (gitignored so secrets stay off GitHub):
+  GEMINI_API_KEY=<your_gemini_api_key_in_backend_.env> (prefix: AQ.Ab8RN6...N8Kw)
+- Endpoint used by backend/src/services/geminiProxy.js:
+  https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
+================================================================================

@@ -1,4 +1,4 @@
-import { CROP_DISEASES } from '../../../src/data/cropDiseases.js';
+import { CROP_DISEASES } from '../data/cropDiseases.js';
 
 const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 const DATASET_CLASS_LIST = CROP_DISEASES.map(d => `${d.crop}: ${d.diseaseName}`).join('; ');

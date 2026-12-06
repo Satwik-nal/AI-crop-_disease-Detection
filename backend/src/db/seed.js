@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { CROP_DISEASES } from '../../../src/data/cropDiseases.js';
+import { CROP_DISEASES } from '../data/cropDiseases.js';
 import { initDatabase, getDb, getDbEngine } from './index.js';
 
 async function runSeed() {
