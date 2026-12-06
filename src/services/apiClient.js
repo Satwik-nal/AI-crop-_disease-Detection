@@ -62,7 +62,7 @@ export async function fetchAgenciesFromBackend(params = '') {
   }
   if (opts.radiusKm) qs.set('radiusKm', String(opts.radiusKm));
   const query = qs.toString();
-  return apiRequest(`/agencies${query ? `?${query}` : ''}`, { method: 'GET' }, 10000);
+  return apiRequest(`/agencies${query ? `?${query}` : ''}`, { method: 'GET' }, 18000);
 }
 
 export async function savePrescriptionToBackend(payload) {

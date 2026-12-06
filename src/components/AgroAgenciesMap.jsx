@@ -28,6 +28,8 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'in-stock' | 'govt' | 'open'
   const [searchQuery, setSearchQuery] = useState('');
   const [farmerCoords, setFarmerCoords] = useState({ lat: 30.9010, lng: 75.8573 }); // Fallback Ludhiana Agri Hub
+  const [gpsResolved, setGpsResolved] = useState(false);
+  const [gpsRefreshKey, setGpsRefreshKey] = useState(0);
   const [isLocating, setIsLocating] = useState(false);
   const [isLoadingAgencies, setIsLoadingAgencies] = useState(false);
   const [agenciesSource, setAgenciesSource] = useState('DBMS_DIRECTORY');
@@ -42,6 +44,7 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setLocationName('Punjab Agricultural Hub (Ludhiana)');
+      setGpsResolved(true);
       return;
     }
     setIsLocating(true);
@@ -50,10 +53,12 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
         setIsLocating(false);
         setFarmerCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setLocationName('Live GPS Farm Location');
+        setGpsResolved(true);
       },
       () => {
         setIsLocating(false);
         setLocationName('Punjab Agricultural Hub (Default)');
+        setGpsResolved(true);
       },
       { timeout: 8000, enableHighAccuracy: true }
     );
@@ -61,13 +66,14 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
 
   // Fetch real-time nearby agro-agencies around user's GPS coordinates
   useEffect(() => {
+    if (!gpsResolved) return;
     let active = true;
     setIsLoadingAgencies(true);
     fetchAgenciesFromBackend({
       medicine: recommendedMedicine,
       lat: farmerCoords.lat,
       lng: farmerCoords.lng,
-      radiusKm: 20
+      radiusKm: 25
     })
       .then((res) => {
         if (!active) return;
@@ -87,7 +93,7 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
         if (active) setIsLoadingAgencies(false);
       });
     return () => { active = false; };
-  }, [recommendedMedicine, farmerCoords.lat, farmerCoords.lng]);
+  }, [gpsResolved, gpsRefreshKey, recommendedMedicine, farmerCoords.lat, farmerCoords.lng]);
 
   // Check which stores stock the recommended medicine
   const enrichedAgencies = agencies.map(agency => {
@@ -218,6 +224,8 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
         const { latitude, longitude } = pos.coords;
         setFarmerCoords({ lat: latitude, lng: longitude });
         setLocationName('Live GPS Detected Farm Coordinates');
+        setGpsResolved(true);
+        setGpsRefreshKey((k) => k + 1);
       },
       (err) => {
         setIsLocating(false);
