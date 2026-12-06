@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import { CROP_DISEASES } from '../../../src/data/cropDiseases.js';
-import { AGRO_AGENCIES } from '../../../src/data/agroAgenciesData.js';
 import { MysqlDatabase } from './mysqlDb.js';
 import {
   CropDiseaseModel,
@@ -220,7 +219,7 @@ export async function initDatabase() {
         database: process.env.MYSQL_DATABASE || 'agrivision'
       });
       await mysqlInstance.connect();
-      await mysqlInstance.seed(CROP_DISEASES, AGRO_AGENCIES);
+      await mysqlInstance.seed(CROP_DISEASES, []);
       mysqlReady = true;
       console.log(`Connected to MySQL DBMS (${process.env.MYSQL_DATABASE || 'agrivision'}) successfully.`);
     } catch (err) {
@@ -235,8 +234,8 @@ export async function initDatabase() {
       await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
       const mongoAdapter = new MongoDatabaseAdapter();
       const counts = await mongoAdapter.getStats();
-      if (counts.crops < CROP_DISEASES.length || counts.agencies < AGRO_AGENCIES.length) {
-        await mongoAdapter.seed(CROP_DISEASES, AGRO_AGENCIES);
+      if (counts.crops < CROP_DISEASES.length) {
+        await mongoAdapter.seed(CROP_DISEASES, []);
       }
 
       if (mysqlReady && mysqlInstance) {

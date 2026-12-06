@@ -16,13 +16,12 @@ import {
   Sparkles,
   Award
 } from 'lucide-react';
-import { AGRO_AGENCIES } from '../data/agroAgenciesData';
 import { fetchAgenciesFromBackend, savePrescriptionToBackend } from '../services/apiClient';
 import PrescriptionSlipModal from './PrescriptionSlipModal';
 
 export default function AgroAgenciesMap({ diagnosis, t }) {
-  const [agencies, setAgencies] = useState(AGRO_AGENCIES);
-  const [selectedAgency, setSelectedAgency] = useState(AGRO_AGENCIES[0]);
+  const [agencies, setAgencies] = useState([]);
+  const [selectedAgency, setSelectedAgency] = useState(null);
   const [isPrescriptionModalOpen, setIsPrescriptionModalOpen] = useState(false);
   const [activePrescriptionCode, setActivePrescriptionCode] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'in-stock' | 'govt' | 'open'
@@ -95,9 +94,9 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
         if (res?.source) {
           setAgenciesSource(res.source);
         }
-        if (Array.isArray(res?.agencies) && res.agencies.length > 0) {
+        if (Array.isArray(res?.agencies)) {
           setAgencies(res.agencies);
-          setSelectedAgency((prev) => res.agencies.find(a => a.id === prev?.id) || res.agencies[0]);
+          setSelectedAgency((prev) => res.agencies.find(a => a.id === prev?.id) || res.agencies[0] || null);
         }
       })
       .catch(() => {})
@@ -393,9 +392,9 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
             <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
               <span className="flex items-center">
                 <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                {isLoadingAgencies
+                {isLoadingAgencies || !gpsResolved
                   ? 'Searching real nearby agro-shops...'
-                  : `${agenciesSource === 'LIVE_GPS_OSM' ? 'Live GPS OpenStreetMap stores' : 'Regional directory'} near ${locationName}`}
+                  : `Live nearby stores near ${locationName}`}
               </span>
               <span className="font-semibold text-emerald-700">
                 {filteredAgencies.length} Stores Available
@@ -445,9 +444,13 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
 
           {/* Agency Cards Scrollable List */}
           <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
-            {filteredAgencies.length === 0 ? (
+            {(isLocating || isLoadingAgencies || !gpsResolved) && filteredAgencies.length === 0 ? (
               <div className="bg-white p-6 rounded-2xl text-center border border-slate-200 text-slate-500 text-xs">
-                No stores match your current filter. Try resetting filter to "All Stores".
+                Detecting your live location and searching nearby agro-agencies...
+              </div>
+            ) : filteredAgencies.length === 0 ? (
+              <div className="bg-white p-6 rounded-2xl text-center border border-slate-200 text-slate-500 text-xs">
+                No nearby agro-agencies found for this filter. Try resetting to "All Stores" or clicking "Locate My Farm (GPS)".
               </div>
             ) : (
               filteredAgencies.map((agency) => {

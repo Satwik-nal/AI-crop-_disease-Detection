@@ -250,35 +250,37 @@ router.get('/agencies', async (req, res, next) => {
     }
 
     if (hasCoords) {
-      const [liveAgencies, areaName] = await Promise.all([
+      const requestedRadius = Math.min(50, Math.max(5, Number(radiusKm) || 25));
+      let [liveAgencies, areaName] = await Promise.all([
         fetchRealNearbyAgroAgencies({
           lat: parsedLat,
           lng: parsedLng,
-          radiusKm: Math.min(50, Math.max(5, Number(radiusKm) || 20)),
+          radiusKm: requestedRadius,
           medicine
         }),
         locationLabel ? Promise.resolve(locationLabel) : reverseGeocodeLocation(parsedLat, parsedLng)
       ]);
       locationLabel = areaName || locationLabel;
 
+      if (liveAgencies.length === 0 && requestedRadius < 45) {
+        liveAgencies = await fetchRealNearbyAgroAgencies({
+          lat: parsedLat,
+          lng: parsedLng,
+          radiusKm: 45,
+          medicine
+        });
+      }
+
+      source = useIpFallback === '1' && (lat === undefined || lat === '') ? 'LIVE_IP_OSM' : 'LIVE_GPS_OSM';
+      enriched = liveAgencies;
+
       if (liveAgencies.length > 0) {
-        enriched = liveAgencies;
-        source = useIpFallback === '1' && (lat === undefined || lat === '') ? 'LIVE_IP_OSM' : 'LIVE_GPS_OSM';
         try {
           await getDb().upsertAgencies(liveAgencies);
         } catch (syncErr) {
           console.warn('Agencies DBMS sync warning:', syncErr.message);
         }
       }
-    }
-
-    if (enriched.length === 0) {
-      const rawAgencies = await getDb().listAgencies();
-      enriched = filterAgenciesByMedicine(medicine, rawAgencies).map(a => ({
-        ...a,
-        lat: hasCoords ? Number((parsedLat + (a.latOffset || 0)).toFixed(6)) : undefined,
-        lng: hasCoords ? Number((parsedLng + (a.lngOffset || 0)).toFixed(6)) : undefined
-      }));
     }
 
     if (filter === 'in-stock') {
