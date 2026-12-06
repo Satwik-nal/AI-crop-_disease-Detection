@@ -8,14 +8,13 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node src/db/seed.js",
-    "mongo:start": "./.mongodb/bin/mongod --dbpath ./data/mongodb --bind_ip 127.0.0.1 --port 27017",
-    "sql:init": "sqlite3 ./data/agrivision.db < ./sql/schema.sql",
-    "sql:tables": "sqlite3 -header -column ./data/agrivision.db \"SELECT 'crop_diseases' AS tbl, COUNT(*) AS rows FROM crop_diseases UNION ALL SELECT 'agro_agencies', COUNT(*) FROM agro_agencies UNION ALL SELECT 'scan_history', COUNT(*) FROM scan_history UNION ALL SELECT 'prescriptions', COUNT(*) FROM prescriptions UNION ALL SELECT 'chat_messages', COUNT(*) FROM chat_messages;\""
+    "mongo:start": "./.mongodb/bin/mongod --dbpath ./data/mongodb --bind_ip 127.0.0.1 --port 27017"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "mongoose": "^8.9.5"
+    "mongoose": "^8.9.5",
+    "mysql2": "^3.26.1"
   }
 }

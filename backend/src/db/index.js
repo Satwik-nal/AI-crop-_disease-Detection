@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { CROP_DISEASES } from '../../../src/data/cropDiseases.js';
 import { AGRO_AGENCIES } from '../../../src/data/agroAgenciesData.js';
-import { SqliteDatabase } from './sqliteDb.js';
+import { MysqlDatabase } from './mysqlDb.js';
 import {
   CropDiseaseModel,
   AgroAgencyModel,
@@ -10,8 +10,8 @@ import {
   ChatMessageModel
 } from './mongoModels.js';
 
-let activeEngine = 'sqlite';
-let sqliteInstance = null;
+let activeEngine = 'mysql';
+let mysqlInstance = null;
 
 class MongoDatabaseAdapter {
   async seed(crops, agencies) {
@@ -101,14 +101,14 @@ class MongoDatabaseAdapter {
 }
 
 class DualDatabaseAdapter {
-  constructor(mongo, sqlite) {
+  constructor(mongo, mysqlDb) {
     this.mongo = mongo;
-    this.sqlite = sqlite;
+    this.mysql = mysqlDb;
   }
 
   async seed(crops, agencies) {
     await this.mongo.seed(crops, agencies);
-    this.sqlite.seed(crops, agencies);
+    await this.mysql.seed(crops, agencies);
   }
 
   async getStats() {
@@ -134,9 +134,9 @@ class DualDatabaseAdapter {
   async addHistory(record) {
     const saved = await this.mongo.addHistory(record);
     try {
-      this.sqlite.addHistory({ ...record, timestamp: saved.timestamp });
+      await this.mysql.addHistory({ ...record, timestamp: saved.timestamp });
     } catch (err) {
-      console.warn('SQLite mirror addHistory warning:', err.message);
+      console.warn('MySQL mirror addHistory warning:', err.message);
     }
     return saved;
   }
@@ -144,15 +144,15 @@ class DualDatabaseAdapter {
   async deleteHistoryItem(dbId) {
     await this.mongo.deleteHistoryItem(dbId);
     try {
-      this.sqlite.deleteHistoryItem(dbId);
+      await this.mysql.deleteHistoryItem(dbId);
     } catch {
-      // ignore if Mongo ObjectId doesn't match SQLite integer id
+      // ignore if Mongo ObjectId doesn't match MySQL integer id
     }
   }
 
   async clearHistory() {
     await this.mongo.clearHistory();
-    this.sqlite.clearHistory();
+    await this.mysql.clearHistory();
   }
 
   async createPrescription(data) {
@@ -160,9 +160,9 @@ class DualDatabaseAdapter {
     const payload = { ...data, prescriptionCode: code };
     const saved = await this.mongo.createPrescription(payload);
     try {
-      this.sqlite.createPrescription(payload);
+      await this.mysql.createPrescription(payload);
     } catch (err) {
-      console.warn('SQLite mirror createPrescription warning:', err.message);
+      console.warn('MySQL mirror createPrescription warning:', err.message);
     }
     return saved;
   }
@@ -174,9 +174,9 @@ class DualDatabaseAdapter {
   async logChat(entry) {
     const saved = await this.mongo.logChat(entry);
     try {
-      this.sqlite.logChat(entry);
+      await this.mysql.logChat(entry);
     } catch (err) {
-      console.warn('SQLite mirror logChat warning:', err.message);
+      console.warn('MySQL mirror logChat warning:', err.message);
     }
     return saved;
   }
@@ -189,32 +189,59 @@ class DualDatabaseAdapter {
 let dbAdapter = null;
 
 export async function initDatabase() {
-  const sqlitePath = process.env.SQLITE_DB_PATH || './data/agrivision.db';
-  sqliteInstance = new SqliteDatabase(sqlitePath);
-  sqliteInstance.seed(CROP_DISEASES, AGRO_AGENCIES);
+  let mysqlReady = false;
+
+  if (process.env.MYSQL_HOST || process.env.MYSQL_DATABASE) {
+    try {
+      mysqlInstance = new MysqlDatabase({
+        host: process.env.MYSQL_HOST || '127.0.0.1',
+        port: Number(process.env.MYSQL_PORT) || 3306,
+        user: process.env.MYSQL_USER || 'root',
+        password: process.env.MYSQL_PASSWORD || '',
+        database: process.env.MYSQL_DATABASE || 'agrivision'
+      });
+      await mysqlInstance.connect();
+      await mysqlInstance.seed(CROP_DISEASES, AGRO_AGENCIES);
+      mysqlReady = true;
+      console.log(`Connected to MySQL DBMS (${process.env.MYSQL_DATABASE || 'agrivision'}) successfully.`);
+    } catch (err) {
+      console.warn('MySQL connection skipped/failed:', err.message);
+      mysqlInstance = null;
+    }
+  }
 
   const mongoUri = (process.env.MONGO_URI || '').trim();
   if (mongoUri) {
     try {
       await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
-      activeEngine = 'mongodb';
       const mongoAdapter = new MongoDatabaseAdapter();
       const counts = await mongoAdapter.getStats();
       if (counts.crops < CROP_DISEASES.length || counts.agencies < AGRO_AGENCIES.length) {
         await mongoAdapter.seed(CROP_DISEASES, AGRO_AGENCIES);
       }
-      dbAdapter = new DualDatabaseAdapter(mongoAdapter, sqliteInstance);
-      console.log('Connected to MongoDB DBMS successfully (mirrored to SQLite).');
+
+      if (mysqlReady && mysqlInstance) {
+        activeEngine = 'mongodb+mysql';
+        dbAdapter = new DualDatabaseAdapter(mongoAdapter, mysqlInstance);
+        console.log('Connected to MongoDB + MySQL Dual DBMS successfully.');
+      } else {
+        activeEngine = 'mongodb';
+        dbAdapter = mongoAdapter;
+        console.log('Connected to MongoDB DBMS successfully.');
+      }
       return { engine: activeEngine, db: dbAdapter };
     } catch (err) {
-      console.warn('MongoDB unavailable, falling back to local SQLite DBMS:', err.message);
+      console.warn('MongoDB unavailable:', err.message);
     }
   }
 
-  activeEngine = 'sqlite';
-  dbAdapter = sqliteInstance;
-  console.log(`Connected to SQLite DBMS (${sqliteInstance.dbPath}).`);
-  return { engine: activeEngine, db: dbAdapter };
+  if (mysqlReady && mysqlInstance) {
+    activeEngine = 'mysql';
+    dbAdapter = mysqlInstance;
+    return { engine: activeEngine, db: dbAdapter };
+  }
+
+  throw new Error('No DBMS available. Set valid MYSQL_PASSWORD or MONGO_URI in backend/.env.');
 }
 
 export function getDb() {

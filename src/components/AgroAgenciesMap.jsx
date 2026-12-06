@@ -27,25 +27,67 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
   const [activePrescriptionCode, setActivePrescriptionCode] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'in-stock' | 'govt' | 'open'
   const [searchQuery, setSearchQuery] = useState('');
-  const [farmerCoords, setFarmerCoords] = useState({ lat: 30.9010, lng: 75.8573 }); // Default Ludhiana Agri Hub
+  const [farmerCoords, setFarmerCoords] = useState({ lat: 30.9010, lng: 75.8573 }); // Fallback Ludhiana Agri Hub
   const [isLocating, setIsLocating] = useState(false);
-  const [locationName, setLocationName] = useState('Punjab Agricultural Hub (Ludhiana)');
+  const [isLoadingAgencies, setIsLoadingAgencies] = useState(false);
+  const [agenciesSource, setAgenciesSource] = useState('DBMS_DIRECTORY');
+  const [locationName, setLocationName] = useState('Locating your farm via GPS...');
 
   const mapInstanceRef = useRef(null);
   const markersRef = useRef([]);
 
   const recommendedMedicine = diagnosis?.dosages?.recommendedChemical || diagnosis?.chemicalTreatment?.[0] || 'Mancozeb 75% WP';
 
+  // Auto-detect user's live GPS on mount
   useEffect(() => {
-    fetchAgenciesFromBackend(recommendedMedicine)
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationName('Punjab Agricultural Hub (Ludhiana)');
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsLocating(false);
+        setFarmerCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocationName('Live GPS Farm Location');
+      },
+      () => {
+        setIsLocating(false);
+        setLocationName('Punjab Agricultural Hub (Default)');
+      },
+      { timeout: 8000, enableHighAccuracy: true }
+    );
+  }, []);
+
+  // Fetch real-time nearby agro-agencies around user's GPS coordinates
+  useEffect(() => {
+    let active = true;
+    setIsLoadingAgencies(true);
+    fetchAgenciesFromBackend({
+      medicine: recommendedMedicine,
+      lat: farmerCoords.lat,
+      lng: farmerCoords.lng,
+      radiusKm: 20
+    })
       .then((res) => {
+        if (!active) return;
+        if (res?.locationLabel) {
+          setLocationName(res.locationLabel);
+        }
+        if (res?.source) {
+          setAgenciesSource(res.source);
+        }
         if (Array.isArray(res?.agencies) && res.agencies.length > 0) {
           setAgencies(res.agencies);
           setSelectedAgency((prev) => res.agencies.find(a => a.id === prev?.id) || res.agencies[0]);
         }
       })
-      .catch(() => {});
-  }, [recommendedMedicine]);
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoadingAgencies(false);
+      });
+    return () => { active = false; };
+  }, [recommendedMedicine, farmerCoords.lat, farmerCoords.lng]);
 
   // Check which stores stock the recommended medicine
   const enrichedAgencies = agencies.map(agency => {
@@ -120,9 +162,9 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
     markersRef.current.push(farmerMarker);
 
     // 2. Agro-Agency Store Markers
-    filteredAgencies.forEach((agency, index) => {
-      const agencyLat = farmerCoords.lat + agency.latOffset;
-      const agencyLng = farmerCoords.lng + agency.lngOffset;
+    filteredAgencies.forEach((agency) => {
+      const agencyLat = Number.isFinite(agency.lat) ? agency.lat : (farmerCoords.lat + (agency.latOffset || 0));
+      const agencyLng = Number.isFinite(agency.lng) ? agency.lng : (farmerCoords.lng + (agency.lngOffset || 0));
 
       const markerColor = agency.isTargetInStock ? '#16a34a' : '#d97706';
       const storeIcon = window.L.divIcon({
@@ -189,8 +231,8 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
   const handleSelectAgencyCard = (agency) => {
     setSelectedAgency(agency);
     if (mapInstanceRef.current) {
-      const targetLat = farmerCoords.lat + agency.latOffset;
-      const targetLng = farmerCoords.lng + agency.lngOffset;
+      const targetLat = Number.isFinite(agency.lat) ? agency.lat : (farmerCoords.lat + (agency.latOffset || 0));
+      const targetLng = Number.isFinite(agency.lng) ? agency.lng : (farmerCoords.lng + (agency.lngOffset || 0));
       mapInstanceRef.current.setView([targetLat, targetLng], 14, { animate: true });
     }
   };
@@ -326,7 +368,9 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
             <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
               <span className="flex items-center">
                 <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                Showing certified agencies within 5 km radius
+                {isLoadingAgencies
+                  ? 'Searching real nearby agro-shops...'
+                  : `${agenciesSource === 'LIVE_GPS_OSM' ? 'Live GPS OpenStreetMap stores' : 'Regional directory'} near ${locationName}`}
               </span>
               <span className="font-semibold text-emerald-700">
                 {filteredAgencies.length} Stores Available
@@ -383,8 +427,8 @@ export default function AgroAgenciesMap({ diagnosis, t }) {
             ) : (
               filteredAgencies.map((agency) => {
                 const isSelected = selectedAgency?.id === agency.id;
-                const agencyLat = farmerCoords.lat + agency.latOffset;
-                const agencyLng = farmerCoords.lng + agency.lngOffset;
+                const agencyLat = Number.isFinite(agency.lat) ? agency.lat : (farmerCoords.lat + (agency.latOffset || 0));
+                const agencyLng = Number.isFinite(agency.lng) ? agency.lng : (farmerCoords.lng + (agency.lngOffset || 0));
 
                 return (
                   <div

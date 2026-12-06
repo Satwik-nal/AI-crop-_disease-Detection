@@ -52,9 +52,17 @@ export async function clearBackendHistory() {
   return apiRequest('/history', { method: 'DELETE' }, 5000);
 }
 
-export async function fetchAgenciesFromBackend(medicine = '') {
-  const qs = medicine ? `?medicine=${encodeURIComponent(medicine)}` : '';
-  return apiRequest(`/agencies${qs}`, { method: 'GET' }, 5000);
+export async function fetchAgenciesFromBackend(params = '') {
+  const opts = typeof params === 'string' ? { medicine: params } : (params || {});
+  const qs = new URLSearchParams();
+  if (opts.medicine) qs.set('medicine', opts.medicine);
+  if (Number.isFinite(opts.lat) && Number.isFinite(opts.lng)) {
+    qs.set('lat', String(opts.lat));
+    qs.set('lng', String(opts.lng));
+  }
+  if (opts.radiusKm) qs.set('radiusKm', String(opts.radiusKm));
+  const query = qs.toString();
+  return apiRequest(`/agencies${query ? `?${query}` : ''}`, { method: 'GET' }, 10000);
 }
 
 export async function savePrescriptionToBackend(payload) {

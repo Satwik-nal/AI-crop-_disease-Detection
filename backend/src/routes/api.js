@@ -6,6 +6,10 @@ import {
   diagnoseWithGemini,
   chatWithGemini
 } from '../services/geminiProxy.js';
+import {
+  fetchRealNearbyAgroAgencies,
+  reverseGeocodeLocation
+} from '../services/nearbyAgencies.js';
 
 const router = express.Router();
 
@@ -222,12 +226,44 @@ router.delete('/history', async (req, res, next) => {
   }
 });
 
-// Nearby Agro-Agencies directory + medicine stock matching
+// Nearby Agro-Agencies directory (Real-Time GPS via OpenStreetMap + DBMS fallback)
 router.get('/agencies', async (req, res, next) => {
   try {
-    const { medicine = '', filter = 'all', search = '' } = req.query;
-    const rawAgencies = await getDb().listAgencies();
-    let enriched = filterAgenciesByMedicine(medicine, rawAgencies);
+    const { medicine = '', filter = 'all', search = '', lat, lng, radiusKm = '20' } = req.query;
+    const parsedLat = lat !== undefined && lat !== '' ? Number(lat) : NaN;
+    const parsedLng = lng !== undefined && lng !== '' ? Number(lng) : NaN;
+    const hasCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
+
+    let enriched = [];
+    let source = 'DBMS_DIRECTORY';
+    let locationLabel = null;
+
+    if (hasCoords) {
+      const [liveAgencies, areaName] = await Promise.all([
+        fetchRealNearbyAgroAgencies({
+          lat: parsedLat,
+          lng: parsedLng,
+          radiusKm: Math.min(50, Math.max(5, Number(radiusKm) || 20)),
+          medicine
+        }),
+        reverseGeocodeLocation(parsedLat, parsedLng)
+      ]);
+      locationLabel = areaName;
+
+      if (liveAgencies.length > 0) {
+        enriched = liveAgencies;
+        source = 'LIVE_GPS_OSM';
+      }
+    }
+
+    if (enriched.length === 0) {
+      const rawAgencies = await getDb().listAgencies();
+      enriched = filterAgenciesByMedicine(medicine, rawAgencies).map(a => ({
+        ...a,
+        lat: hasCoords ? Number((parsedLat + (a.latOffset || 0)).toFixed(6)) : undefined,
+        lng: hasCoords ? Number((parsedLng + (a.lngOffset || 0)).toFixed(6)) : undefined
+      }));
+    }
 
     if (filter === 'in-stock') {
       enriched = enriched.filter(a => a.isTargetMedicineInStock);
@@ -247,7 +283,7 @@ router.get('/agencies', async (req, res, next) => {
       );
     }
 
-    res.json({ count: enriched.length, agencies: enriched });
+    res.json({ count: enriched.length, source, locationLabel, agencies: enriched });
   } catch (err) {
     next(err);
   }
