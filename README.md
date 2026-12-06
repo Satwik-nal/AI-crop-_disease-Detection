@@ -1,109 +1,134 @@
-# AgriVision AI — AI Crop Disease Detection and Advisory System 🌾🌱
+# AgriVision AI — AI Crop Disease Detection & Advisory System
 
-An advanced, full-stack precision agriculture application designed to diagnose plant pathology from leaf imagery, forecast meteorological disease risk, and provide farmers with actionable organic and chemical advisory protocols.
-
----
-
-## 🌟 Key Features
-
-1. **🌿 Multi-Modal Pathology Diagnostic Studio**
-   - **File Upload & Drag-and-Drop**: Supports high-resolution JPG, PNG, and WebP leaf photos.
-   - **Real-Time Live Camera Capture**: Direct webcam/mobile camera capture with on-screen framing guidelines.
-   - **1-Click Sample Leaf Presets**: Instant demonstration with pre-calibrated specimens (Tomato Late Blight, Potato Early Blight, Corn Common Rust, Rice Blast, Apple Scab, Healthy Bell Pepper).
-   - **Visual Pathogen Heatmap**: Dual-view toggle displaying original leaf specimen vs. **Grad-CAM attention heatmap** and infected region bounding boxes.
-
-2. **🧪 Comprehensive Advisory & Treatment Engine**
-   - **Organic & Biological Remedies**: Eco-friendly bio-fungicides (*Trichoderma viride*, *Bacillus subtilis*, cold-pressed neem formulations).
-   - **Chemical Treatments & PHI Alerts**: Specific certified fungicides (Mancozeb, Ridomil Gold, Chlorothalonil, Propiconazole) with strict Pre-Harvest Interval (PHI) safety alerts.
-   - **Preventative Cultural Controls**: Drip irrigation management, canopy airflow pruning, 3-year Solanaceae crop rotation.
-   - **⚖️ Interactive Chemical Dosage Calculator**: Calibrate knapsack (15L) or tractor sprayers to dynamically calculate the exact grams/milliliters required.
-
-3. **🌦️ Weather-Based Disease Risk Forecaster**
-   - Outbreak risk matrix calculating fungal spore escalation based on ambient temperature, relative humidity (>80%), and precipitation probability.
-   - Location switcher (Punjab, Maharashtra, UP Gangetic Plain, Andhra Paddy Zone, Himachal Apple Belt, California Valley).
-   - Interactive microclimate simulation sliders.
-
-4. **🤖 Dr. Kisan — Senior AI Agronomist Chatbot**
-   - Agricultural Q&A powered by Google Gemini and a specialized agronomic rule-engine.
-   - **Voice Input**: Web Speech API speech-to-text recognition for hands-free farmer queries.
-   - Context-aware answers tailored to the currently diagnosed crop specimen.
-
-5. **🔊 Multilingual Support & Audio Reader**
-   - **7 Languages Supported**: English, हिन्दी (Hindi), ਪੰਜਾਬੀ (Punjabi), తెలుగు (Telugu), தமிழ் (Tamil), বাংলা (Bengali), and Español (Spanish).
-   - **Voice Text-to-Speech**: In-browser audio synthesis to read the diagnostic summary aloud.
-
-6. **📄 Official PDF Diagnostic Report Generator**
-   - 1-Click generation of a downloadable, printable PDF report containing crop metadata, pathogen details, organic/chemical treatment matrix, sprayer dosage, and digital certification.
-
-7. **⚡ Dual Inference Architecture**
-   - **Hybrid Simulation Engine**: 100% offline-ready, instant demonstration with accurate agricultural knowledge.
-   - **Live Gemini 1.5 Flash Vision Multimodal API**: Optional configuration in Settings to diagnose live photos of any crop leaf.
+A 3-tier precision agriculture platform built with **React + Vite + TensorFlow.js** (`frontend/`), **Node.js + Express + Gemini Vision API + OpenStreetMap Overpass GPS** (`backend/`), and **MySQL 8.0** (`database/`).
 
 ---
 
-## 🚀 Getting Started
+## Project Architecture (`frontend/`, `backend/`, `database/`)
+
+```text
+AI-crop-_disease-Detection-main/
+├── frontend/                   # React 18 + Vite + Tailwind CSS + TF.js + Leaflet Map
+│   ├── public/model/           # Colab-trained 38-class PlantVillage MobileNetV2 model
+│   └── src/
+│       ├── components/         # UI modules (Studio, Map, Chat, Prescriptions, History)
+│       ├── services/           # apiClient.js, geminiService.js, pdfReportGenerator.js
+│       └── data/               # UI translations (translations.js)
+├── backend/                    # Node.js + Express REST API (port 5001)
+│   ├── .env.example            # Template for backend/.env
+│   └── src/
+│       ├── data/               # Curated 65-profile dataset (cropDiseases.js) + helpers
+│       ├── db/                 # MySQL connection pool, schema init & seeding
+│       ├── routes/             # REST endpoints (/api/diagnose, /api/agencies, etc.)
+│       └── services/           # Gemini Vision proxy & Overpass GPS agro-shop finder
+├── database/                   # MySQL 8.0 InnoDB schema (mysql_schema.sql)
+├── package.json                # Root workspace scripts (dev:frontend, dev:backend, seed)
+└── architecture.txt            # Presentation-ready system architecture guide
+```
+
+---
+
+## How to Download ZIP & Run on Any Laptop (Mac / Windows)
 
 ### 1. Prerequisites
-- **Node.js** v18+ (tested on Node v24)
-- **npm** or **yarn**
+Install these two tools on your laptop first:
+1. **Node.js (v18+):** https://nodejs.org/
+2. **MySQL Community Server 8.0 + MySQL Workbench:** https://dev.mysql.com/downloads/
 
-### 2. Run the Development Server
+*(Make sure the **MySQL Server** is running before starting the backend — on Mac check **System Settings → MySQL → Start MySQL Server**.)*
+
+---
+
+### 2. Unzip & Open the Project
+1. Download the ZIP from GitHub (`Code → Download ZIP`) and unzip **`AI-crop-_disease-Detection-main.zip`**.
+2. Open the unzipped **`AI-crop-_disease-Detection-main`** folder in **VS Code** (or `cd` into it in Terminal).
+
+---
+
+### 3. Install Dependencies (One-time setup)
+Run inside the main `AI-crop-_disease-Detection-main` folder:
 ```bash
-npm run dev
+npm run install:all
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### 3. Build for Production
+> **macOS Users Only (if Gatekeeper or npm script approval blocks Vite/esbuild):**
+> ```bash
+> xattr -dr com.apple.quarantine .
+> npm --prefix frontend install-scripts approve esbuild fsevents core-js
+> ```
+
+---
+
+### 4. Create `backend/.env` (One-time setup)
+*(Because `.env` is ignored by `.gitignore`, it is not included in the GitHub ZIP.)*
+
+Copy the example file:
+- **Mac / Linux:** `cp backend/.env.example backend/.env`
+- **Windows (PowerShell):** `Copy-Item backend\.env.example backend\.env`
+
+Open **`backend/.env`** and enter your **Gemini API key** and your **MySQL `root` password**:
+```env
+PORT=5001
+GEMINI_API_KEY=your_gemini_api_key_here
+
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_USER=root
+MYSQL_PASSWORD=your_mysql_root_password
+MYSQL_DATABASE=agrivision
+```
+
+---
+
+### 5. Seed the MySQL Database (One-time setup)
+This automatically creates the `agrivision` database, all 5 tables, and seeds the 65 crop/disease profiles:
 ```bash
-npm run build
+npm run seed
 ```
 
 ---
 
-## 📁 Project Structure
+### 6. Start Backend & Frontend (Every time you run)
+Open **2 Terminal tabs** inside `AI-crop-_disease-Detection-main`:
 
+**Tab 1 — Start Backend (`http://localhost:5001`):**
+```bash
+npm run dev:backend
 ```
-fsd/
-├── index.html                   # HTML entry with agricultural fonts & meta
-├── package.json                 # Project dependencies (React 18, Tailwind, Lucide, jsPDF)
-├── tailwind.config.js           # Agriculture color theme palette
-├── vite.config.js               # Vite bundler configuration (port 3000)
-└── src/
-    ├── main.jsx                 # React root mount
-    ├── App.jsx                  # Main application state & orchestration
-    ├── index.css                # Tailwind directives & scanner animations
-    ├── data/
-    │   ├── cropDiseases.js      # Plant pathology dataset & weather risk matrix
-    │   └── translations.js      # 7-language localization dictionary
-    ├── services/
-    │   ├── geminiService.js     # Gemini 1.5 Flash Vision API & Agronomist chatbot service
-    │   └── pdfReportGenerator.js# jsPDF diagnostic report builder
-    └── components/
-        ├── Navbar.jsx           # Responsive header, language switch & hotline
-        ├── HeroSection.jsx      # High-impact statistics & quick start
-        ├── DetectionStudio.jsx  # Drag/drop, camera, sample presets & laser scanner
-        ├── DiagnosisResult.jsx  # Disease summary, Grad-CAM toggle & voice reader
-        ├── AdvisoryPanel.jsx    # Organic/chemical tabs & sprayer dosage calculator
-        ├── WeatherRiskAdvisory.jsx # Real-time weather pathogen risk forecaster
-        ├── AgronomistChat.jsx   # Dr. Kisan chatbot with voice recognition
-        ├── ScanHistory.jsx      # LocalStorage-backed field inspection diary
-        └── SettingsModal.jsx    # Gemini API key & confidence settings
+*(Wait until you see `Connected to MySQL DBMS (agrivision) successfully.`)*
+
+**Tab 2 — Start Frontend (`http://localhost:3000`):**
+```bash
+npm run dev:frontend
 ```
 
 ---
 
-## 🌾 Supported Crops & Diseases (Sample Set)
-
-| Crop | Disease / Condition | Pathogen | Severity |
-| :--- | :--- | :--- | :--- |
-| **Tomato** | Late Blight | *Phytophthora infestans* | Severe |
-| **Potato** | Early Blight | *Alternaria solani* | Moderate |
-| **Corn (Maize)** | Common Rust | *Puccinia sorghi* | Moderate |
-| **Rice (Paddy)** | Rice Blast | *Magnaporthe oryzae* | Severe |
-| **Apple** | Apple Scab | *Venturia inaequalis* | Moderate |
-| **Bell Pepper** | Healthy Crop | Normal flora | None (Healthy) |
+### 7. Open in Browser & Allow Location
+1. Open **`http://localhost:3000/`** in **Safari** or **Chrome**.
+   *(Use Safari/Chrome instead of VS Code's built-in preview tab so real GPS permission works.)*
+2. Click **Allow** when asked for **Location** permission — the map will immediately load live nearby agro-agencies around your GPS and sync them to MySQL.
 
 ---
 
-## 🛡️ License & Disclaimer
-This application is created for Full Stack Precision Agriculture development and educational purposes. Always verify chemical pesticide recommendations with local certified agricultural extension officers.
+## Viewing Live Data in MySQL Workbench
+Connect in **MySQL Workbench** to `127.0.0.1:3306` (`root`) and run:
+```sql
+USE agrivision;
+SELECT * FROM crop_diseases;
+SELECT * FROM agro_agencies;
+SELECT * FROM scan_history;
+SELECT * FROM prescriptions;
+SELECT * FROM chat_messages;
+```
+
+---
+
+## Hybrid AI Diagnosis Pipeline
+1. **Primary Dataset (`backend/src/data/cropDiseases.js` + Colab TF.js MobileNetV2):** Fast in-browser + 65-profile curated pathology matching.
+2. **Extended AI Dataset (`GEMINI_API_KEY` via `/api/diagnose`):** Automatically handles crops, fruits, vegetables, and diseases outside the 65 curated profiles or when local confidence is `< 65%`.
+
+---
+
+## Disclaimer
+Built for educational and precision agriculture advisory purposes. Always verify chemical dosages and Pre-Harvest Intervals (PHI) with local agricultural extension officers.
