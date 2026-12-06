@@ -99,7 +99,7 @@ router.post('/diagnose', async (req, res, next) => {
   }
 });
 
-// Dr. Kisan AI Chatbot endpoints (always persists to MongoDB & SQLite)
+// Dr. Kisan AI Chatbot endpoints (persists to MySQL)
 router.get('/chat', async (req, res, next) => {
   try {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 30));

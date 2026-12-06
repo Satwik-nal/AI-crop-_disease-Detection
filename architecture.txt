@@ -10,7 +10,7 @@ concerns:
   fsd/
   ├── frontend/          -> Presentation Layer (React 18 + Vite + Tailwind + TF.js)
   ├── backend/           -> Application, Dataset & AI API Layer (Node + Express)
-  ├── database/          -> Persistence Schemas (MySQL 8.0 + MongoDB Dual DBMS)
+  ├── database/          -> Persistence Schema (MySQL 8.0 Workbench)
   ├── package.json       -> Root convenience scripts (dev:frontend, dev:backend)
   └── architecture.txt   -> Architecture overview for presentation
 
@@ -50,10 +50,10 @@ Folder & File Breakdown:
                                  (falls back to IP geolocation if GPS is blocked)
                                  and renders interactive Leaflet map + nearby shops.
     - PrescriptionSlipModal.jsx: Digital farmer Rx slip generator + PDF export;
-                                 saves prescriptions to MySQL & MongoDB.
+                                 saves prescriptions to MySQL.
     - WeatherRiskAdvisory.jsx  : Temperature/humidity/rainfall outbreak risk model.
     - AgronomistChat.jsx       : "Dr. Kisan" AI agronomist multi-language chat.
-    - ScanHistory.jsx          : Past scan log synced with MySQL & MongoDB.
+    - ScanHistory.jsx          : Past scan log synced with MySQL.
     - SettingsModal.jsx        : System & API status configuration modal.
 - frontend/src/services/
     - apiClient.js             : REST client talking to /api/* backend routes.
@@ -70,13 +70,13 @@ Folder & File Breakdown:
 
 3. BACKEND ARCHITECTURE (backend/)
 --------------------------------------------------------------------------------
-Tech Stack: Node.js (ES Modules), Express.js, Mongoose, mysql2/promise, dotenv, cors.
+Tech Stack: Node.js (ES Modules), Express.js, mysql2/promise, dotenv, cors.
 Server Port: http://localhost:5001
 
 Folder & File Breakdown:
 - backend/src/server.js
-    Initializes Express middleware (CORS, JSON body limit), connects Dual DBMS
-    (MySQL + MongoDB), mounts /api routes, and listens on PORT (5001).
+    Initializes Express middleware (CORS, JSON body limit), connects MySQL DBMS,
+    mounts /api routes, and listens on PORT (5001).
 - backend/src/data/            (CURATED DATASET LAYER — SHARED BY BACKEND & DB)
     - cropDiseases.js          : 65 curated crop & disease reference profiles
                                  (38 PlantVillage Colab classes + 27 extended
@@ -87,18 +87,18 @@ Folder & File Breakdown:
                                  (filterAgenciesByMedicine) for nearby shops.
 - backend/src/routes/
     - api.js                   : REST API endpoints:
-        * GET  /api/health          -> Server, Dual DBMS & Gemini health + counts
-        * GET  /api/crops           -> Query 65 crop disease profiles from DBMS
+        * GET  /api/health          -> Server, MySQL DBMS & Gemini health + counts
+        * GET  /api/crops           -> Query 65 crop disease profiles from MySQL
         * GET  /api/crops/:id       -> Single crop disease profile
         * POST /api/diagnose        -> Gemini Vision AI diagnosis (+ preset mode)
         * GET  /api/chat            -> Retrieve persisted Dr. Kisan chat history
-        * POST /api/chat            -> Ask Dr. Kisan AI & log to MySQL + MongoDB
-        * GET  /api/history         -> Fetch scan history from DBMS
-        * POST /api/history         -> Save scan to MySQL & MongoDB
+        * POST /api/chat            -> Ask Dr. Kisan AI & log to MySQL
+        * GET  /api/history         -> Fetch scan history from MySQL
+        * POST /api/history         -> Save scan to MySQL
         * DELETE /api/history(/:id) -> Clear or delete scan record
         * GET  /api/agencies        -> Real-time GPS/IP Overpass agro-shops +
-                                       automatic MySQL & MongoDB sync
-        * GET/POST /api/prescriptions -> Read & save prescriptions to MySQL + MongoDB
+                                       automatic MySQL sync
+        * GET/POST /api/prescriptions -> Read & save prescriptions to MySQL
         * GET  /api/weather-risk    -> Compute pathogen risk from weather inputs
     - helpers.js               : Exports dataset helper utilities for routes.
 - backend/src/services/
@@ -112,17 +112,15 @@ Folder & File Breakdown:
                                  (gemini-2.5-flash, gemini-2.0-flash, gemini-1.5-flash)
                                  for both image diagnosis and Dr. Kisan AI chat.
 - backend/src/db/
-    - index.js                 : DualDatabaseAdapter mirroring writes to BOTH
-                                 MongoDB and MySQL in real time.
+    - index.js                 : Initializes MySQL connection & seeds dataset.
     - mysqlDb.js               : MySQL 8.0 connection pool, auto schema creation,
                                  seeding, and real-time CRUD/upsert queries.
-    - mongoModels.js           : Mongoose schemas for all 5 collections.
-    - seed.js                  : Seeds the 65 crop_diseases profiles into both DBs.
+    - seed.js                  : Seeds the 65 crop_diseases profiles into MySQL.
 
 
 4. DATABASE ARCHITECTURE (database/)
 --------------------------------------------------------------------------------
-Dual-DBMS Design (MySQL 8.0 Workbench on 127.0.0.1:3306 + MongoDB on 127.0.0.1:27017)
+MySQL 8.0 Relational Database (MySQL Workbench on 127.0.0.1:3306, DB: agrivision)
 
 - database/mysql_schema.sql    : Relational InnoDB schema for `agrivision` DB:
     1. crop_diseases           (65 curated crop/disease reference profiles)
@@ -130,9 +128,6 @@ Dual-DBMS Design (MySQL 8.0 Workbench on 127.0.0.1:3306 + MongoDB on 127.0.0.1:2
     3. scan_history            (Every crop scan & diagnosis saved live)
     4. prescriptions           (Digital prescriptions linked via FK to agro_agencies)
     5. chat_messages           (Dr. Kisan AI farmer Q&A logs)
-- database/mongodb_schema.md   : Document store equivalents (cropdiseases,
-                                 agroagencies, scanhistories, prescriptions,
-                                 chatmessages).
 
 
 5. EXTENDED DATASET — GEMINI AI VISION ENGINE (UNLIMITED CROPS & DISEASES)
