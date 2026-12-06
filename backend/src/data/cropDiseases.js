@@ -1905,3 +1905,18 @@ export function calculateWeatherRisk(temperature, humidity, rainfall) {
 
   return risks;
 }
+
+/**
+ * Extended Dataset Configuration (Google Gemini Vision API)
+ * Used automatically whenever the curated 65-profile cropDiseases.js dataset
+ * or local 38-class Colab MobileNetV2 model cannot confidently diagnose a crop/disease.
+ * Actual secret key is loaded securely on the backend from `backend/.env` (GEMINI_API_KEY).
+ */
+export const EXTENDED_DATASET_API = {
+  provider: 'Google Gemini Vision AI',
+  endpoint: '/api/diagnose',
+  envVar: 'GEMINI_API_KEY',
+  models: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'],
+  confidenceThreshold: 65.0,
+  description: 'Extended AI pathology engine for crops and diseases beyond the 65 curated profiles in cropDiseases.js'
+};

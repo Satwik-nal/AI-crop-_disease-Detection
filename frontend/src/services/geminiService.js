@@ -1,5 +1,10 @@
 // Service for Backend Gemini Proxy, Colab-Trained PlantVillage MobileNetV2 (TensorFlow.js), and Leaf Feature Extractor
-import { CROP_DISEASES, COLAB_CLASS_NAMES, generateDynamicCropProfile } from '@backend-data/cropDiseases';
+import {
+  CROP_DISEASES,
+  COLAB_CLASS_NAMES,
+  EXTENDED_DATASET_API,
+  generateDynamicCropProfile
+} from '@backend-data/cropDiseases';
 import { diagnoseViaBackend, chatViaBackend } from './apiClient';
 
 /**
@@ -279,13 +284,19 @@ export function identifyCropFromText(text) {
 
 /**
  * Primary Pathology Diagnosis Pipeline
- * Priority: Preset -> Backend Gemini Vision Proxy (API key kept on server) -> Colab 38-Class Keras MobileNetV2 -> Color Morphology Fallback
+ * Priority:
+ *  0. Explicit Preset (cropDiseases.js)
+ *  1. Primary Curated Dataset (cropDiseases.js + Colab 38-Class Keras MobileNetV2)
+ *  2. Extended Dataset Fallback -> Backend Gemini Vision API (GEMINI_API_KEY in backend/.env)
+ *     when cropDiseases.js / Colab fails or has low confidence (< 65%) or unknown crop
+ *  3. Offline Heuristic Fallback (if both Colab TF.js and Gemini backend are unavailable)
  */
 export async function diagnoseCropLeaf(base64Image, _unusedApiKey = null, presetId = null, metadata = {}) {
   const { fileName = '', selectedCrop = 'auto' } = metadata;
   const lowerFileName = (fileName || '').toLowerCase();
+  const minDatasetConfidence = EXTENDED_DATASET_API?.confidenceThreshold ?? 65.0;
 
-  // 0. Explicit sample preset selection
+  // 0. Explicit sample preset selection from cropDiseases.js
   if (presetId) {
     const found = CROP_DISEASES.find(d => d.id === presetId);
     if (found) {
@@ -298,7 +309,83 @@ export async function diagnoseCropLeaf(base64Image, _unusedApiKey = null, preset
     }
   }
 
-  // 1. Secure Backend Gemini Vision API (API key stays hidden on backend server)
+  // Extract visual lesion boxes & text hints for cropDiseases.js matching
+  const features = await extractLeafFeatures(base64Image);
+  const textHintCrop = selectedCrop !== 'auto' ? selectedCrop : identifyCropFromText(lowerFileName);
+  const isHealthyHint = lowerFileName.includes('healthy') || lowerFileName.includes('clean') || (features.greenRatio > 0.72 && features.necroticRatio < 0.05 && features.rustRatio < 0.02);
+
+  // 1. PRIMARY DATASET: cropDiseases.js + COLAB-TRAINED KERAS MOBILENETV2 MODEL (38 classes)
+  const colabResult = await classifyWithColabModel(base64Image);
+  if (colabResult && colabResult.allRanked?.length > 0) {
+    let chosen = colabResult.allRanked[0];
+
+    if (textHintCrop) {
+      const cropKey = textHintCrop.toLowerCase().split(/[\s,(]/)[0].replace(/[^a-z]/g, '');
+      const colabCropMatch = colabResult.allRanked.find(item =>
+        item.profile?.crop?.toLowerCase().includes(cropKey)
+      );
+      if (colabCropMatch && colabCropMatch.confidence >= minDatasetConfidence) {
+        const profile = colabCropMatch.profile;
+        return {
+          ...profile,
+          confidence: Math.max(55.0, Math.min(99.9, colabCropMatch.confidence || profile.confidence)),
+          sampleImage: base64Image,
+          boundingBoxes: profile.isHealthy ? [] : (features.boxes.length > 0 ? features.boxes : (profile.boundingBoxes || [])),
+          topPredictions: colabResult.topPredictions,
+          source: 'COLAB_KERAS_MOBILENETV2'
+        };
+      }
+
+      const dbMatches = CROP_DISEASES.filter(d => d.crop.toLowerCase().includes(cropKey));
+      if (dbMatches.length > 0) {
+        const extProfile = isHealthyHint
+          ? (dbMatches.find(d => d.isHealthy) || dbMatches[0])
+          : (dbMatches.find(d => !d.isHealthy) || dbMatches[0]);
+
+        return {
+          ...extProfile,
+          sampleImage: base64Image,
+          boundingBoxes: extProfile.isHealthy ? [] : (features.boxes.length > 0 ? features.boxes : (extProfile.boundingBoxes || [])),
+          topPredictions: colabResult.topPredictions,
+          source: 'CROP_DISEASES_DATASET'
+        };
+      }
+      // If textHintCrop is NOT in cropDiseases.js, fall through to Extended Gemini API dataset!
+    } else if (chosen?.profile && chosen.confidence >= minDatasetConfidence) {
+      const profile = chosen.profile;
+      const confidence = Math.max(55.0, Math.min(99.9, chosen.confidence || profile.confidence));
+      const boxes = profile.isHealthy
+        ? []
+        : (features.boxes.length > 0 ? features.boxes : (profile.boundingBoxes || []));
+
+      return {
+        ...profile,
+        confidence,
+        sampleImage: base64Image,
+        boundingBoxes: boxes,
+        topPredictions: colabResult.topPredictions,
+        source: 'COLAB_KERAS_MOBILENETV2'
+      };
+    }
+  } else if (textHintCrop) {
+    // Even if TF.js CDN failed to load, check cropDiseases.js for explicit crop match
+    const cropKey = textHintCrop.toLowerCase().split(/[\s,(]/)[0].replace(/[^a-z]/g, '');
+    const dbMatches = CROP_DISEASES.filter(d => d.crop.toLowerCase().includes(cropKey));
+    if (dbMatches.length > 0) {
+      const extProfile = isHealthyHint
+        ? (dbMatches.find(d => d.isHealthy) || dbMatches[0])
+        : (dbMatches.find(d => !d.isHealthy) || dbMatches[0]);
+
+      return {
+        ...extProfile,
+        sampleImage: base64Image,
+        boundingBoxes: extProfile.isHealthy ? [] : (features.boxes.length > 0 ? features.boxes : (extProfile.boundingBoxes || [])),
+        source: 'CROP_DISEASES_DATASET'
+      };
+    }
+  }
+
+  // 2. EXTENDED DATASET FALLBACK: Backend Gemini Vision API (uses GEMINI_API_KEY in backend/.env)
   try {
     const backendResult = await diagnoseViaBackend({
       imageBase64: base64Image,
@@ -307,63 +394,16 @@ export async function diagnoseCropLeaf(base64Image, _unusedApiKey = null, preset
       fileName
     });
     if (backendResult && backendResult.crop && backendResult.diseaseName) {
-      return backendResult;
+      return {
+        ...backendResult,
+        source: backendResult.source || 'EXTENDED_DATASET_GEMINI_API'
+      };
     }
   } catch (err) {
-    console.warn('Backend Gemini Vision unavailable, using local Colab Keras model:', err.message);
+    console.warn('Extended Gemini Vision API unavailable, using offline heuristic fallback:', err.message);
   }
 
-  // Extract visual lesion boxes for Grad-CAM / bounding box overlay
-  const features = await extractLeafFeatures(base64Image);
-  const textHintCrop = selectedCrop !== 'auto' ? selectedCrop : identifyCropFromText(lowerFileName);
-  const isHealthyHint = lowerFileName.includes('healthy') || lowerFileName.includes('clean') || (features.greenRatio > 0.72 && features.necroticRatio < 0.05 && features.rustRatio < 0.02);
-
-  // 2. COLAB-TRAINED KERAS MOBILENETV2 MODEL (38 PlantVillage classes)
-  const colabResult = await classifyWithColabModel(base64Image);
-  if (colabResult && colabResult.allRanked?.length > 0) {
-    let chosen = colabResult.allRanked[0];
-
-    // If user explicitly chose a crop (or filename named one), resolve against Colab classes first, then Extended DB
-    if (textHintCrop) {
-      const cropKey = textHintCrop.toLowerCase().split(/[\s,(]/)[0].replace(/[^a-z]/g, '');
-      const colabCropMatch = colabResult.allRanked.find(item =>
-        item.profile?.crop?.toLowerCase().includes(cropKey)
-      );
-      if (colabCropMatch) {
-        chosen = colabCropMatch;
-      } else {
-        const dbMatches = CROP_DISEASES.filter(d => d.crop.toLowerCase().includes(cropKey));
-        const extProfile = dbMatches.length > 0
-          ? (isHealthyHint ? (dbMatches.find(d => d.isHealthy) || dbMatches[0]) : (dbMatches.find(d => !d.isHealthy) || dbMatches[0]))
-          : generateDynamicCropProfile(textHintCrop, isHealthyHint ? 'Healthy' : 'Diseased');
-
-        return {
-          ...extProfile,
-          sampleImage: base64Image,
-          boundingBoxes: extProfile.isHealthy ? [] : (features.boxes.length > 0 ? features.boxes : (extProfile.boundingBoxes || [])),
-          topPredictions: colabResult.topPredictions,
-          source: dbMatches.length > 0 ? 'EXTENDED_AGRI_DATABASE' : 'DYNAMIC_PROFILE_ENGINE'
-        };
-      }
-    }
-
-    const profile = chosen.profile;
-    const confidence = Math.max(55.0, Math.min(99.9, chosen.confidence || profile.confidence));
-    const boxes = profile.isHealthy
-      ? []
-      : (features.boxes.length > 0 ? features.boxes : (profile.boundingBoxes || []));
-
-    return {
-      ...profile,
-      confidence,
-      sampleImage: base64Image,
-      boundingBoxes: boxes,
-      topPredictions: colabResult.topPredictions,
-      source: 'COLAB_KERAS_MOBILENETV2'
-    };
-  }
-
-  // 3. OFFLINE HEURISTIC FALLBACK (if TensorFlow.js CDN is unreachable)
+  // 3. OFFLINE HEURISTIC FALLBACK (if both cropDiseases.js/Colab and Gemini API failed)
   await new Promise(r => setTimeout(r, 800));
   let targetCommodity = textHintCrop;
   if (!targetCommodity) {

@@ -58,8 +58,11 @@ Folder & File Breakdown:
 - frontend/src/services/
     - apiClient.js             : REST client talking to /api/* backend routes.
     - geminiService.js         : Hybrid inference pipeline:
-                                 Preset -> Backend Gemini Vision API -> Local Colab
-                                 TF.js MobileNetV2 -> Color Morphology Fallback.
+                                 1) Curated Dataset (cropDiseases.js + Colab TF.js
+                                    MobileNetV2, confidence >= 65%)
+                                 2) If cropDiseases.js fails / low confidence /
+                                    unknown crop -> Backend Gemini API Extended Dataset
+                                 3) Offline Heuristic Fallback.
     - pdfReportGenerator.js    : Generates downloadable PDF diagnosis & Rx reports.
 - frontend/src/data/
     - translations.js          : UI localization strings (English, Hindi, etc.).
@@ -78,7 +81,8 @@ Folder & File Breakdown:
     - cropDiseases.js          : 65 curated crop & disease reference profiles
                                  (38 PlantVillage Colab classes + 27 extended
                                  Indian crops like Rice, Wheat, Mango, Cotton,
-                                 Banana, Onion, etc.) plus calculateWeatherRisk().
+                                 Banana, Onion, etc.), calculateWeatherRisk(),
+                                 and EXTENDED_DATASET_API (Gemini API fallback).
     - agroAgenciesData.js      : Medicine stock-matching helper
                                  (filterAgenciesByMedicine) for nearby shops.
 - backend/src/routes/
