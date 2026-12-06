@@ -55,6 +55,15 @@ class MongoDatabaseAdapter {
     return AgroAgencyModel.find().sort({ distanceKm: 1 }).lean();
   }
 
+  async upsertAgencies(agencies = []) {
+    if (!Array.isArray(agencies) || agencies.length === 0) return;
+    await Promise.all(
+      agencies.map(a =>
+        AgroAgencyModel.findOneAndUpdate({ id: a.id }, a, { upsert: true, new: true })
+      )
+    );
+  }
+
   async listHistory(limit = 20) {
     const rows = await ScanHistoryModel.find().sort({ timestamp: -1 }).limit(limit).lean();
     return rows.map(r => ({ ...r, dbId: String(r._id), id: r.diseaseId || String(r._id) }));
@@ -125,6 +134,16 @@ class DualDatabaseAdapter {
 
   async listAgencies() {
     return this.mongo.listAgencies();
+  }
+
+  async upsertAgencies(agencies = []) {
+    if (!Array.isArray(agencies) || agencies.length === 0) return;
+    await this.mongo.upsertAgencies(agencies);
+    try {
+      await this.mysql.upsertAgencies(agencies);
+    } catch (err) {
+      console.warn('MySQL mirror upsertAgencies warning:', err.message);
+    }
   }
 
   async listHistory(limit = 20) {

@@ -1,4 +1,7 @@
-const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+import { CROP_DISEASES } from '../../../src/data/cropDiseases.js';
+
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const DATASET_CLASS_LIST = CROP_DISEASES.map(d => `${d.crop}: ${d.diseaseName}`).join('; ');
 
 export function isGeminiConfigured() {
   return Boolean((process.env.GEMINI_API_KEY || '').trim().length > 15);
@@ -68,7 +71,8 @@ export async function diagnoseWithGemini({ imageBase64, selectedCrop = 'auto' })
   const prompt = `
 You are a world-class plant pathologist and agricultural AI.
 ${cropHintLine}
-Analyze this photo carefully—it may be ANY fruit, vegetable, crop, leaf, stem, or horticultural produce worldwide (not limited to any fixed dataset).
+Analyze this photo carefully—it may be ANY fruit, vegetable, crop, leaf, stem, or horticultural produce worldwide.
+Reference dataset classes (prefer matching these exact crop & disease names when the visual pathology matches): ${DATASET_CLASS_LIST}.
 Diagnose whether it is HEALTHY or affected by any disease, pest, rot, mold, or nutrient deficiency, and give practical organic + chemical treatments and dosages.
 Respond ONLY with raw JSON matching this exact schema:
 {

@@ -253,6 +253,11 @@ router.get('/agencies', async (req, res, next) => {
       if (liveAgencies.length > 0) {
         enriched = liveAgencies;
         source = 'LIVE_GPS_OSM';
+        try {
+          await getDb().upsertAgencies(liveAgencies);
+        } catch (syncErr) {
+          console.warn('Agencies DBMS sync warning:', syncErr.message);
+        }
       }
     }
 

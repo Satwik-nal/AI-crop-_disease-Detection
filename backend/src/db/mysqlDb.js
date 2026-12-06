@@ -321,54 +321,73 @@ export class MysqlDatabase {
         );
       }
 
-      for (const a of agencies) {
-        await conn.query(
-          `INSERT INTO agro_agencies (
-            id, name, type, badge, license_no, rating, reviews_count, distance_km,
-            address, phone, open_hours, is_open_now, has_agronomist_onsite,
-            agronomist_name, payment_methods_json, medicines_stocked_json,
-            lat_offset, lng_offset
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON DUPLICATE KEY UPDATE
-            name = VALUES(name),
-            type = VALUES(type),
-            badge = VALUES(badge),
-            license_no = VALUES(license_no),
-            rating = VALUES(rating),
-            reviews_count = VALUES(reviews_count),
-            distance_km = VALUES(distance_km),
-            address = VALUES(address),
-            phone = VALUES(phone),
-            open_hours = VALUES(open_hours),
-            is_open_now = VALUES(is_open_now),
-            has_agronomist_onsite = VALUES(has_agronomist_onsite),
-            agronomist_name = VALUES(agronomist_name),
-            payment_methods_json = VALUES(payment_methods_json),
-            medicines_stocked_json = VALUES(medicines_stocked_json),
-            lat_offset = VALUES(lat_offset),
-            lng_offset = VALUES(lng_offset)`,
-          [
-            a.id,
-            a.name,
-            a.type,
-            a.badge || '',
-            a.licenseNo || '',
-            a.rating ?? 4.5,
-            a.reviewsCount ?? 0,
-            a.distanceKm ?? 1.0,
-            a.address,
-            a.phone,
-            a.openHours || '',
-            a.isOpenNow ? 1 : 0,
-            a.hasAgronomistOnsite ? 1 : 0,
-            a.agronomistName || '',
-            JSON.stringify(a.paymentMethods || []),
-            JSON.stringify(a.medicinesStocked || []),
-            a.latOffset ?? 0,
-            a.lngOffset ?? 0
-          ]
-        );
-      }
+      await this._upsertAgenciesWithConn(conn, agencies);
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
+  async _upsertAgenciesWithConn(conn, agencies = []) {
+    for (const a of agencies) {
+      await conn.query(
+        `INSERT INTO agro_agencies (
+          id, name, type, badge, license_no, rating, reviews_count, distance_km,
+          address, phone, open_hours, is_open_now, has_agronomist_onsite,
+          agronomist_name, payment_methods_json, medicines_stocked_json,
+          lat_offset, lng_offset
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          name = VALUES(name),
+          type = VALUES(type),
+          badge = VALUES(badge),
+          license_no = VALUES(license_no),
+          rating = VALUES(rating),
+          reviews_count = VALUES(reviews_count),
+          distance_km = VALUES(distance_km),
+          address = VALUES(address),
+          phone = VALUES(phone),
+          open_hours = VALUES(open_hours),
+          is_open_now = VALUES(is_open_now),
+          has_agronomist_onsite = VALUES(has_agronomist_onsite),
+          agronomist_name = VALUES(agronomist_name),
+          payment_methods_json = VALUES(payment_methods_json),
+          medicines_stocked_json = VALUES(medicines_stocked_json),
+          lat_offset = VALUES(lat_offset),
+          lng_offset = VALUES(lng_offset)`,
+        [
+          a.id,
+          a.name,
+          a.type,
+          a.badge || '',
+          a.licenseNo || '',
+          a.rating ?? 4.5,
+          a.reviewsCount ?? 0,
+          a.distanceKm ?? 1.0,
+          a.address || 'Nearby Local Market',
+          a.phone || '1800-180-1551',
+          a.openHours || '',
+          a.isOpenNow ? 1 : 0,
+          a.hasAgronomistOnsite ? 1 : 0,
+          a.agronomistName || '',
+          JSON.stringify(a.paymentMethods || []),
+          JSON.stringify(a.medicinesStocked || []),
+          a.latOffset ?? 0,
+          a.lngOffset ?? 0
+        ]
+      );
+    }
+  }
+
+  async upsertAgencies(agencies = []) {
+    if (!Array.isArray(agencies) || agencies.length === 0) return;
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await this._upsertAgenciesWithConn(conn, agencies);
       await conn.commit();
     } catch (err) {
       await conn.rollback();
