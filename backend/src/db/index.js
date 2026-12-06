@@ -56,6 +56,10 @@ class MongoDatabaseAdapter {
 
   async upsertAgencies(agencies = []) {
     if (!Array.isArray(agencies) || agencies.length === 0) return;
+    const ids = agencies.map(a => a.id).filter(Boolean);
+    if (ids.length > 0) {
+      await AgroAgencyModel.deleteMany({ id: { $nin: ids } });
+    }
     await Promise.all(
       agencies.map(a =>
         AgroAgencyModel.findOneAndUpdate({ id: a.id }, a, { upsert: true, new: true })

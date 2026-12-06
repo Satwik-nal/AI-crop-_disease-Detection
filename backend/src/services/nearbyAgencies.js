@@ -240,19 +240,25 @@ export async function fetchRealNearbyAgroAgencies({ lat, lng, radiusKm = 25, med
     elements = await queryNominatimFallback(lat, lng, radiusKm);
   }
 
-  const seen = new Set();
-  const results = [];
+  const seenNames = new Set();
+  const mappedList = [];
 
   for (const el of elements) {
     const mapped = mapOsmElementToAgency(el, lat, lng);
     if (!mapped) continue;
-
-    const dedupeKey = `${mapped.name.toLowerCase()}_${mapped.lat.toFixed(3)}_${mapped.lng.toFixed(3)}`;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
-    results.push(mapped);
+    mappedList.push(mapped);
   }
 
-  results.sort((a, b) => a.distanceKm - b.distanceKm);
-  return filterAgenciesByMedicine(medicine, results.slice(0, 15));
+  mappedList.sort((a, b) => a.distanceKm - b.distanceKm);
+
+  const results = [];
+  for (const item of mappedList) {
+    const normalizedName = item.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!normalizedName || seenNames.has(normalizedName)) continue;
+    seenNames.add(normalizedName);
+    results.push(item);
+    if (results.length >= 8) break;
+  }
+
+  return filterAgenciesByMedicine(medicine, results);
 }

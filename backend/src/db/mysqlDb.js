@@ -387,6 +387,11 @@ export class MysqlDatabase {
     const conn = await this.pool.getConnection();
     try {
       await conn.beginTransaction();
+      const ids = agencies.map(a => a.id).filter(Boolean);
+      if (ids.length > 0) {
+        const placeholders = ids.map(() => '?').join(',');
+        await conn.query(`DELETE FROM agro_agencies WHERE id NOT IN (${placeholders})`, ids);
+      }
       await this._upsertAgenciesWithConn(conn, agencies);
       await conn.commit();
     } catch (err) {
