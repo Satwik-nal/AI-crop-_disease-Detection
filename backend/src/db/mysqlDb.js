@@ -118,18 +118,34 @@ export class MysqlDatabase {
   }
 
   async connect() {
-    const { host, port, user, password, database } = this.config;
-    const initConn = await mysql.createConnection({ host, port, user, password });
+    const {
+      host,
+      port,
+      user,
+      password,
+      database,
+      ssl,
+      allowPublicKeyRetrieval
+    } = this.config;
+    const isLocalHost = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+    const connectionOptions = {
+      host,
+      port,
+      user,
+      password,
+      ...(ssl ? { ssl } : {}),
+      allowPublicKeyRetrieval:
+        allowPublicKeyRetrieval !== undefined ? allowPublicKeyRetrieval : isLocalHost
+    };
+
+    const initConn = await mysql.createConnection(connectionOptions);
     await initConn.query(
       `CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await initConn.end();
 
     this.pool = mysql.createPool({
-      host,
-      port,
-      user,
-      password,
+      ...connectionOptions,
       database,
       waitForConnections: true,
       connectionLimit: 10
