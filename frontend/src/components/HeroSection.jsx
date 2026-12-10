@@ -1,12 +1,7 @@
 import React from 'react';
-import { 
-  ScanLine, 
-  Sparkles, 
-  ShieldCheck, 
-  Zap, 
-  Globe2, 
+import {
+  ScanLine,
   ArrowRight,
-  TrendingUp,
   Leaf
 } from 'lucide-react';
 
@@ -21,8 +16,6 @@ export default function HeroSection({ t, onScrollToScanner, onSelectPreset }) {
       </div>
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        
-
 
         {/* Main Title */}
         <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight max-w-4xl mx-auto leading-tight sm:leading-none">
@@ -57,35 +50,6 @@ export default function HeroSection({ t, onScrollToScanner, onSelectPreset }) {
             <Leaf className="w-5 h-5 text-emerald-600" />
             <span>{t.heroLiveDemo}</span>
           </button>
-        </div>
-
-        {/* Quick Stats Grid */}
-        <div className="mt-12 sm:mt-16 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 max-w-4xl mx-auto">
-          
-          <div className="bg-white/80 backdrop-blur rounded-2xl p-4 border border-slate-100 shadow-sm">
-            <div className="flex items-center justify-center w-10 h-10 mx-auto rounded-xl bg-blue-50 text-blue-600 mb-2">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900">65+</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">{t.statDiseases}</div>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur rounded-2xl p-4 border border-slate-100 shadow-sm">
-            <div className="flex items-center justify-center w-10 h-10 mx-auto rounded-xl bg-amber-50 text-amber-600 mb-2">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900">&lt; 1.5s</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">{t.statInstant}</div>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur rounded-2xl p-4 border border-slate-100 shadow-sm">
-            <div className="flex items-center justify-center w-10 h-10 mx-auto rounded-xl bg-purple-50 text-purple-600 mb-2">
-              <Globe2 className="w-5 h-5" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900">7+</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">{t.statLanguages}</div>
-          </div>
-
         </div>
 
       </div>
