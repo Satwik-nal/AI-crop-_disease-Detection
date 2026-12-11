@@ -32,32 +32,6 @@ router.get('/health', async (req, res, next) => {
   }
 });
 
-// List crop disease profiles from DBMS
-router.get('/crops', async (req, res, next) => {
-  try {
-    const db = getDb();
-    const { category, crop, search } = req.query;
-    const crops = await db.listCrops({ category, crop, search });
-    res.json({ count: crops.length, crops });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Single crop disease profile
-router.get('/crops/:id', async (req, res, next) => {
-  try {
-    const db = getDb();
-    const item = await db.getCropById(req.params.id);
-    if (!item) {
-      return res.status(404).json({ error: 'Crop disease profile not found' });
-    }
-    res.json(item);
-  } catch (err) {
-    next(err);
-  }
-});
-
 // Secure live Gemini Vision open-world diagnosis (API key stays on server)
 router.post('/diagnose', async (req, res, next) => {
   try {

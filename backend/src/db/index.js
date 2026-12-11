@@ -27,20 +27,11 @@ class MemoryDatabase {
 
   async getStats() {
     return {
-      crops: 0,
       agencies: this.agencies.length,
       history: this.history.length,
       prescriptions: this.prescriptions.length,
       chats: this.chats.length
     };
-  }
-
-  async listCrops() {
-    return [];
-  }
-
-  async getCropById() {
-    return null;
   }
 
   async listAgencies() {

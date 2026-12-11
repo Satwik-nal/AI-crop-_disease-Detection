@@ -7,33 +7,7 @@ CREATE DATABASE IF NOT EXISTS agrivision
 
 USE agrivision;
 
-CREATE TABLE IF NOT EXISTS crop_diseases (
-  id VARCHAR(100) PRIMARY KEY,
-  model_class_index INT NULL,
-  colab_label VARCHAR(150) NULL,
-  crop VARCHAR(100) NOT NULL,
-  category VARCHAR(50) NOT NULL,
-  disease_name VARCHAR(200) NOT NULL,
-  pathogen VARCHAR(200) NOT NULL,
-  pathogen_type VARCHAR(100) NOT NULL,
-  severity VARCHAR(50) NOT NULL,
-  confidence DOUBLE NOT NULL DEFAULT 95.0,
-  is_healthy TINYINT(1) NOT NULL DEFAULT 0,
-  sample_image TEXT,
-  description TEXT,
-  symptoms_json LONGTEXT NOT NULL,
-  causes_json LONGTEXT NOT NULL,
-  organic_remedy_json LONGTEXT NOT NULL,
-  chemical_treatment_json LONGTEXT NOT NULL,
-  preventative_measures_json LONGTEXT NOT NULL,
-  dosages_json TEXT NOT NULL,
-  recovery_period VARCHAR(150),
-  ideal_weather_json TEXT NOT NULL,
-  bounding_boxes_json TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_crop_diseases_crop (crop),
-  INDEX idx_crop_diseases_category (category)
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS crop_diseases;
 
 CREATE TABLE IF NOT EXISTS agro_agencies (
   id VARCHAR(100) PRIMARY KEY,

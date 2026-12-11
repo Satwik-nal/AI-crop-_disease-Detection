@@ -26,7 +26,7 @@ app.get('/', (req, res) => {
   res.json({
     service: 'AgriVision AI Backend & DBMS',
     dbEngine: getDbEngine(),
-    endpoints: '/api/health, /api/crops, /api/diagnose, /api/chat, /api/history, /api/agencies, /api/prescriptions'
+    endpoints: '/api/health, /api/diagnose, /api/chat, /api/history, /api/agencies, /api/prescriptions'
   });
 });
 

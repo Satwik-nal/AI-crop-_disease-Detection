@@ -10,34 +10,6 @@ function safeParseJson(str, fallback) {
   }
 }
 
-function mapCropRow(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    modelClassIndex: row.model_class_index ?? undefined,
-    colabLabel: row.colab_label ?? undefined,
-    crop: row.crop,
-    category: row.category,
-    diseaseName: row.disease_name,
-    pathogen: row.pathogen,
-    pathogenType: row.pathogen_type,
-    severity: row.severity,
-    confidence: row.confidence,
-    isHealthy: Boolean(row.is_healthy),
-    sampleImage: row.sample_image,
-    description: row.description,
-    symptoms: safeParseJson(row.symptoms_json, []),
-    causes: safeParseJson(row.causes_json, []),
-    organicRemedy: safeParseJson(row.organic_remedy_json, []),
-    chemicalTreatment: safeParseJson(row.chemical_treatment_json, []),
-    preventativeMeasures: safeParseJson(row.preventative_measures_json, []),
-    dosages: safeParseJson(row.dosages_json, {}),
-    recoveryPeriod: row.recovery_period,
-    idealWeatherConditions: safeParseJson(row.ideal_weather_json, {}),
-    boundingBoxes: safeParseJson(row.bounding_boxes_json, [])
-  };
-}
-
 function mapAgencyRow(row) {
   if (!row) return null;
   return {
@@ -155,35 +127,7 @@ export class MysqlDatabase {
   }
 
   async ensureSchema() {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS crop_diseases (
-        id VARCHAR(100) PRIMARY KEY,
-        model_class_index INT NULL,
-        colab_label VARCHAR(150) NULL,
-        crop VARCHAR(100) NOT NULL,
-        category VARCHAR(50) NOT NULL,
-        disease_name VARCHAR(200) NOT NULL,
-        pathogen VARCHAR(200) NOT NULL,
-        pathogen_type VARCHAR(100) NOT NULL,
-        severity VARCHAR(50) NOT NULL,
-        confidence DOUBLE NOT NULL DEFAULT 95.0,
-        is_healthy TINYINT(1) NOT NULL DEFAULT 0,
-        sample_image TEXT,
-        description TEXT,
-        symptoms_json LONGTEXT NOT NULL,
-        causes_json LONGTEXT NOT NULL,
-        organic_remedy_json LONGTEXT NOT NULL,
-        chemical_treatment_json LONGTEXT NOT NULL,
-        preventative_measures_json LONGTEXT NOT NULL,
-        dosages_json TEXT NOT NULL,
-        recovery_period VARCHAR(150),
-        ideal_weather_json TEXT NOT NULL,
-        bounding_boxes_json TEXT NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_crop_diseases_crop (crop),
-        INDEX idx_crop_diseases_category (category)
-      ) ENGINE=InnoDB
-    `);
+    await this.pool.query('DROP TABLE IF EXISTS crop_diseases');
 
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS agro_agencies (
@@ -275,68 +219,10 @@ export class MysqlDatabase {
     `);
   }
 
-  async seed(crops, agencies) {
+  async seed(agencies = []) {
     const conn = await this.pool.getConnection();
     try {
       await conn.beginTransaction();
-      for (const c of crops) {
-        await conn.query(
-          `INSERT INTO crop_diseases (
-            id, model_class_index, colab_label, crop, category, disease_name,
-            pathogen, pathogen_type, severity, confidence, is_healthy, sample_image,
-            description, symptoms_json, causes_json, organic_remedy_json,
-            chemical_treatment_json, preventative_measures_json, dosages_json,
-            recovery_period, ideal_weather_json, bounding_boxes_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON DUPLICATE KEY UPDATE
-            model_class_index = VALUES(model_class_index),
-            colab_label = VALUES(colab_label),
-            crop = VALUES(crop),
-            category = VALUES(category),
-            disease_name = VALUES(disease_name),
-            pathogen = VALUES(pathogen),
-            pathogen_type = VALUES(pathogen_type),
-            severity = VALUES(severity),
-            confidence = VALUES(confidence),
-            is_healthy = VALUES(is_healthy),
-            sample_image = VALUES(sample_image),
-            description = VALUES(description),
-            symptoms_json = VALUES(symptoms_json),
-            causes_json = VALUES(causes_json),
-            organic_remedy_json = VALUES(organic_remedy_json),
-            chemical_treatment_json = VALUES(chemical_treatment_json),
-            preventative_measures_json = VALUES(preventative_measures_json),
-            dosages_json = VALUES(dosages_json),
-            recovery_period = VALUES(recovery_period),
-            ideal_weather_json = VALUES(ideal_weather_json),
-            bounding_boxes_json = VALUES(bounding_boxes_json)`,
-          [
-            c.id,
-            c.modelClassIndex ?? null,
-            c.colabLabel ?? null,
-            c.crop,
-            c.category,
-            c.diseaseName,
-            c.pathogen || 'None',
-            c.pathogenType || 'Unknown',
-            c.severity || 'None',
-            c.confidence ?? 95.0,
-            c.isHealthy ? 1 : 0,
-            c.sampleImage || '',
-            c.description || '',
-            JSON.stringify(c.symptoms || []),
-            JSON.stringify(c.causes || []),
-            JSON.stringify(c.organicRemedy || []),
-            JSON.stringify(c.chemicalTreatment || []),
-            JSON.stringify(c.preventativeMeasures || []),
-            JSON.stringify(c.dosages || {}),
-            c.recoveryPeriod || '',
-            JSON.stringify(c.idealWeatherConditions || {}),
-            JSON.stringify(c.boundingBoxes || [])
-          ]
-        );
-      }
-
       await this._upsertAgenciesWithConn(conn, agencies);
       await conn.commit();
     } catch (err) {
@@ -419,52 +305,18 @@ export class MysqlDatabase {
   }
 
   async getStats() {
-    const [[c], [a], [h], [p], [ch]] = await Promise.all([
-      this.pool.query('SELECT COUNT(*) AS count FROM crop_diseases'),
+    const [[a], [h], [p], [ch]] = await Promise.all([
       this.pool.query('SELECT COUNT(*) AS count FROM agro_agencies'),
       this.pool.query('SELECT COUNT(*) AS count FROM scan_history'),
       this.pool.query('SELECT COUNT(*) AS count FROM prescriptions'),
       this.pool.query('SELECT COUNT(*) AS count FROM chat_messages')
     ]);
     return {
-      crops: Number(c[0].count),
       agencies: Number(a[0].count),
       history: Number(h[0].count),
       prescriptions: Number(p[0].count),
       chats: Number(ch[0].count)
     };
-  }
-
-  async listCrops({ category, crop, search } = {}) {
-    const clauses = [];
-    const params = [];
-    if (category) {
-      clauses.push('LOWER(category) = LOWER(?)');
-      params.push(category);
-    }
-    if (crop) {
-      clauses.push('LOWER(crop) LIKE LOWER(?)');
-      params.push(`%${crop}%`);
-    }
-    if (search) {
-      clauses.push('(LOWER(crop) LIKE LOWER(?) OR LOWER(disease_name) LIKE LOWER(?) OR LOWER(COALESCE(colab_label, "")) LIKE LOWER(?))');
-      const term = `%${search}%`;
-      params.push(term, term, term);
-    }
-    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-    const [rows] = await this.pool.query(
-      `SELECT * FROM crop_diseases ${where} ORDER BY COALESCE(model_class_index, 9999), crop`,
-      params
-    );
-    return rows.map(mapCropRow);
-  }
-
-  async getCropById(id) {
-    const [rows] = await this.pool.query(
-      'SELECT * FROM crop_diseases WHERE id = ? OR colab_label = ? LIMIT 1',
-      [id, id]
-    );
-    return mapCropRow(rows[0]);
   }
 
   async listAgencies() {
