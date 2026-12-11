@@ -1,11 +1,10 @@
 import React from 'react';
 import {
   ScanLine,
-  ArrowRight,
-  Leaf
+  ArrowRight
 } from 'lucide-react';
 
-export default function HeroSection({ t, onScrollToScanner, onSelectPreset }) {
+export default function HeroSection({ t, onScrollToScanner }) {
   return (
     <div className="relative overflow-hidden bg-gradient-to-b from-emerald-50/70 via-white to-slate-50 pt-8 pb-12 sm:pt-14 sm:pb-16 border-b border-emerald-100/50">
       
@@ -32,7 +31,7 @@ export default function HeroSection({ t, onScrollToScanner, onSelectPreset }) {
           {t.heroSubheading}
         </p>
 
-        {/* Action Buttons */}
+        {/* Action Button */}
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
           <button
             onClick={onScrollToScanner}
@@ -41,14 +40,6 @@ export default function HeroSection({ t, onScrollToScanner, onSelectPreset }) {
             <ScanLine className="w-5 h-5" />
             <span>{t.heroCta}</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={() => onSelectPreset('tomato-late-blight')}
-            className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-6 py-3.5 rounded-xl text-base font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 shadow-sm transition-all hover:border-slate-300"
-          >
-            <Leaf className="w-5 h-5 text-emerald-600" />
-            <span>{t.heroLiveDemo}</span>
           </button>
         </div>
 

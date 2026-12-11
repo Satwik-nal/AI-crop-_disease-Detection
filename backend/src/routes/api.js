@@ -11,6 +11,7 @@ import {
   fetchApproximateLocationFromIp,
   reverseGeocodeLocation
 } from '../services/nearbyAgencies.js';
+import { fetchLiveWeather } from '../services/weatherService.js';
 
 const router = express.Router();
 
@@ -57,26 +58,11 @@ router.get('/crops/:id', async (req, res, next) => {
   }
 });
 
-// Secure live Gemini Vision diagnosis (API key stays on server)
+// Secure live Gemini Vision open-world diagnosis (API key stays on server)
 router.post('/diagnose', async (req, res, next) => {
   try {
-    const { imageBase64, presetId, selectedCrop, fileName, saveToHistory } = req.body || {};
+    const { imageBase64, selectedCrop, fileName, saveToHistory } = req.body || {};
     const db = getDb();
-
-    if (presetId) {
-      const preset = await db.getCropById(presetId);
-      if (preset) {
-        const result = {
-          ...preset,
-          sampleImage: imageBase64 || preset.sampleImage,
-          source: 'DBMS_DATASET_PRESET'
-        };
-        if (saveToHistory) {
-          await db.addHistory({ ...result, timestamp: Date.now() });
-        }
-        return res.json(result);
-      }
-    }
 
     if (!imageBase64) {
       return res.status(400).json({ error: 'imageBase64 is required' });
@@ -84,13 +70,12 @@ router.post('/diagnose', async (req, res, next) => {
 
     if (!isGeminiConfigured()) {
       return res.status(503).json({
-        error: 'Gemini API key is not configured on the backend server',
-        fallbackAvailable: true
+        error: 'Gemini API key is not configured on the backend server'
       });
     }
 
     const result = await diagnoseWithGemini({ imageBase64, selectedCrop, fileName });
-    if (saveToHistory) {
+    if (saveToHistory && !result.isNotCrop) {
       await db.addHistory({ ...result, timestamp: Date.now() });
     }
     res.json(result);
@@ -336,13 +321,35 @@ router.post('/prescriptions', async (req, res, next) => {
   }
 });
 
-// Weather disease risk advisory
-router.get('/weather-risk', (req, res) => {
-  const temperature = Number(req.query.temperature ?? 24);
-  const humidity = Number(req.query.humidity ?? 75);
-  const rainfall = Number(req.query.rainfall ?? 5);
-  const risks = calculateWeatherRisk(temperature, humidity, rainfall);
-  res.json({ temperature, humidity, rainfall, risks });
+// Real-time GPS/IP weather & disease risk advisory
+router.get('/weather-risk', async (req, res, next) => {
+  try {
+    const { lat, lng, useIpFallback } = req.query;
+    const hasCoords = lat !== undefined && lng !== undefined && lat !== '' && lng !== '';
+
+    if (hasCoords || useIpFallback === '1') {
+      const live = await fetchLiveWeather({
+        lat,
+        lng,
+        useIpFallback: useIpFallback === '1'
+      });
+      const rainScore = Math.max(live.rainfallProb, live.rainfallMm * 10);
+      const risks = calculateWeatherRisk(live.temperature, live.humidity, rainScore);
+      return res.json({
+        live: true,
+        ...live,
+        risks
+      });
+    }
+
+    const temperature = Number(req.query.temperature ?? 24);
+    const humidity = Number(req.query.humidity ?? 75);
+    const rainfall = Number(req.query.rainfall ?? 5);
+    const risks = calculateWeatherRisk(temperature, humidity, rainfall);
+    res.json({ live: false, temperature, humidity, rainfall, risks });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

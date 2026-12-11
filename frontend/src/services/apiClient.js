@@ -73,3 +73,15 @@ export async function savePrescriptionToBackend(payload) {
     body: JSON.stringify(payload)
   }, 5000);
 }
+
+export async function fetchLiveWeatherFromBackend({ lat, lng, useIpFallback = false } = {}) {
+  const qs = new URLSearchParams();
+  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    qs.set('lat', String(lat));
+    qs.set('lng', String(lng));
+  } else if (useIpFallback) {
+    qs.set('useIpFallback', '1');
+  }
+  const query = qs.toString();
+  return apiRequest(`/weather-risk${query ? `?${query}` : ''}`, { method: 'GET' }, 12000);
+}

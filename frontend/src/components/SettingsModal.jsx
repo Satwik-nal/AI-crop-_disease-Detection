@@ -62,7 +62,7 @@ export default function SettingsModal({
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                 {hasApiKey
                   ? 'Live Multimodal Vision API is connected and hidden from client UI.'
-                  : 'Running offline Colab MobileNetV2 + Extended Agricultural Knowledge Base.'}
+                  : 'Backend GEMINI_API_KEY is missing. Only the browser zero-shot CLIP non-crop gate is active.'}
               </p>
             </div>
           </div>
@@ -76,13 +76,13 @@ export default function SettingsModal({
                   ? 'bg-indigo-100 text-indigo-700'
                   : 'bg-emerald-100 text-emerald-700'
               }`}>
-                {hasApiKey ? 'Gemini 3.5 Flash Multimodal' : 'Colab + Hybrid Engine'}
+                {hasApiKey ? 'CLIP Gate + Gemini Vision' : 'CLIP Gate Only (API Key Needed)'}
               </span>
             </div>
             <p className="text-xs text-slate-500">
               {hasApiKey
-                ? 'Cloud-accelerated computer vision diagnosing arbitrary real-world leaves with full taxonomy.'
-                : 'Offline-ready agricultural classifier with instant disease-pathogen matching and treatment plans.'}
+                ? 'In-browser CLIP blocks non-crop photos for $0; Gemini Vision identifies any crop and disease worldwide.'
+                : 'Add GEMINI_API_KEY in backend/.env or Vercel Environment Variables to enable open-world diagnosis.'}
             </p>
           </div>
 
