@@ -82,18 +82,21 @@ export async function diagnoseCropLeaf(base64Image, _unusedApiKey = null, _unuse
     }
   } catch (err) {
     console.warn('Backend Gemini Vision diagnosis unavailable:', err.message);
+    const isKeyMissingOrOffline = err?.status === 503 || !err?.status;
     return {
       id: 'vision-unavailable',
       isServiceUnavailable: true,
       isNotCrop: false,
       crop: 'Unavailable',
-      diseaseName: 'Live Vision API Not Connected',
+      diseaseName: isKeyMissingOrOffline ? 'Live Vision API Not Connected' : 'Vision AI Request Failed',
       pathogen: 'None',
-      pathogenType: 'Configuration Required',
+      pathogenType: isKeyMissingOrOffline ? 'Configuration Required' : 'API Error',
       severity: 'None',
       confidence: 0,
       isHealthy: false,
-      description: `Open-world crop diagnosis requires GEMINI_API_KEY configured on the backend (${err.message}). Instead of guessing a random crop name, please connect your free-tier Gemini API key in backend/.env or Vercel Environment Variables.`,
+      description: isKeyMissingOrOffline
+        ? `Backend Gemini Vision service is unreachable or GEMINI_API_KEY is not configured (${err.message}). Start the backend server locally or set GEMINI_API_KEY in Vercel Environment Variables.`
+        : `Gemini Vision API returned an error (${err.message}). Please wait a moment and try again.`,
       symptoms: [],
       causes: [],
       organicRemedy: [],

@@ -1,6 +1,6 @@
 import { GEMINI_VISION_CONFIG } from '../data/weatherRisk.js';
 
-const GEMINI_MODELS = GEMINI_VISION_CONFIG?.models || ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const GEMINI_MODELS = GEMINI_VISION_CONFIG?.models || ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-flash-lite-latest'];
 
 export function isGeminiConfigured() {
   return Boolean((process.env.GEMINI_API_KEY || '').trim().length > 15);
@@ -45,7 +45,9 @@ async function callGemini(body) {
 
       if (response.ok) {
         const data = await response.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        const textPart = parts.find(p => typeof p?.text === 'string' && !p.thought) || parts.find(p => typeof p?.text === 'string');
+        const text = textPart?.text;
         if (text) return { text, model };
       } else {
         const errBody = await response.text();

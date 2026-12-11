@@ -62,6 +62,6 @@ export const GEMINI_VISION_CONFIG = {
   provider: 'Google Gemini Vision AI',
   endpoint: '/api/diagnose',
   envVar: 'GEMINI_API_KEY',
-  models: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'],
+  models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-flash-lite-latest'],
   description: 'Open-world plant gate, crop identification, and pathology engine (no fixed training dataset)'
 };
